@@ -338,9 +338,11 @@ export function getVariantForLevel(levelIndex: number): VariantKey {
   return 'base';
 }
 
+export const SPRITE_ASSET_VERSION = '2';
+
 export function getAiGirlVariantUrl(id: AiGirlId, variant: VariantKey): string {
   const base = import.meta.env.BASE_URL || '/';
-  return `${base}ai-girls/${id}/${variant}.webp`;
+  return `${base}ai-girls/${id}/${variant}.webp?v=${SPRITE_ASSET_VERSION}`;
 }
 
 export function getAiGirlLevelUrl(id: AiGirlId, levelIndex: number): string {

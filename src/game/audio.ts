@@ -1,19 +1,26 @@
-// Dual-path mobile-first audio engine (Web Audio + pre-baked PCM WAV HTMLAudio fallback + iOS mute-switch unlock)
+// Bulletproof mobile & iOS audio engine:
+// - Synchronous Web Audio AudioBuffer synthesis (zero async decodeAudioData lag)
+// - iOS Ring/Silent switch bypass via navigator.audioSession + looping inline data-URI keep-alive <audio>
+// - Handles iOS 'interrupted' + 'suspended' AudioContext states & visibilitychange pause/resume
+// - Pre-loaded data-URI HTMLAudioElement fallback without InvalidStateError on currentTime
 
-const SAMPLE_RATE = 22050;
+const SAMPLE_RATE = 44100;
+const KEEP_ALIVE_RATE = 22050;
+
+// Brighter C5-based pentatonic scale so every pop cuts cleanly through small phone speakers
 const PENTATONIC_HZ = [
-  261.63, // C4
-  293.66, // D4
-  329.63, // E4
-  392.0,  // G4
-  440.0,  // A4
-  523.25, // C5
-  587.33, // D5
-  659.25, // E5
-  783.99, // G5
-  880.0,  // A5
-  1046.5, // C6
-  1174.66 // D6
+  392.0,   // G4
+  440.0,   // A4
+  523.25,  // C5
+  587.33,  // D5
+  659.25,  // E5
+  783.99,  // G5
+  880.0,   // A5
+  1046.5,  // C6
+  1174.66, // D6
+  1318.51, // E6
+  1567.98, // G6
+  1760.0   // A6
 ];
 
 type SoundKey =
@@ -24,10 +31,11 @@ type SoundKey =
   | 'gameover'
   | `merge-${number}`;
 
-function encodeMonoWav(samples: Float32Array, sampleRate = SAMPLE_RATE): ArrayBuffer {
+function encodeMonoWavBase64(samples: Float32Array, sampleRate = SAMPLE_RATE): string {
   const numSamples = samples.length;
-  const buffer = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buffer);
+  const byteLength = 44 + numSamples * 2;
+  const bytes = new Uint8Array(byteLength);
+  const view = new DataView(bytes.buffer);
 
   const writeStr = (offset: number, str: string) => {
     for (let i = 0; i < str.length; i++) {
@@ -39,9 +47,9 @@ function encodeMonoWav(samples: Float32Array, sampleRate = SAMPLE_RATE): ArrayBu
   view.setUint32(4, 36 + numSamples * 2, true);
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM chunk size
-  view.setUint16(20, 1, true); // PCM format
-  view.setUint16(22, 1, true); // Mono
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);
@@ -55,46 +63,56 @@ function encodeMonoWav(samples: Float32Array, sampleRate = SAMPLE_RATE): ArrayBu
     view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
     offset += 2;
   }
-  return buffer;
+
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:audio/wav;base64,${btoa(binary)}`;
 }
 
-function synthSilentWav(): ArrayBuffer {
-  return encodeMonoWav(new Float32Array(Math.floor(SAMPLE_RATE * 0.05)));
+function synthSilentKeepAliveSamples(): Float32Array {
+  // 0.25s silent PCM loop at 22050Hz (~11 KB) to hold iOS AVAudioSession in Playback mode
+  return new Float32Array(Math.floor(KEEP_ALIVE_RATE * 0.25));
 }
 
-function synthDropWav(): ArrayBuffer {
-  const len = Math.floor(SAMPLE_RATE * 0.11);
+function synthDropSamples(): Float32Array {
+  const len = Math.floor(SAMPLE_RATE * 0.13);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
     const progress = i / len;
-    // Playful underwater bubble bloop sweep
-    const freq = 260 + Math.sin(progress * Math.PI) * 260 + progress * 140;
+    // Playful bubble-bloop sweep tuned for mobile speakers (340Hz -> 720Hz)
+    const freq = 340 + Math.sin(progress * Math.PI) * 280 + progress * 160;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const env = Math.sin(Math.min(1, progress / 0.12) * Math.PI * 0.5) * Math.exp(-t * 24);
-    out[i] = (Math.sin(phase) * 0.72 + Math.sin(phase * 2) * 0.16) * env * 0.65;
+    const attack = Math.min(1, t / 0.008);
+    const decay = Math.exp(-t * 22);
+    const body = Math.sin(phase) * 0.72 + Math.sin(phase * 2) * 0.24 + Math.sin(phase * 3) * 0.08;
+    out[i] = body * attack * decay * 0.82;
   }
-  return encodeMonoWav(out);
+  return out;
 }
 
-function synthSwapWav(): ArrayBuffer {
-  const len = Math.floor(SAMPLE_RATE * 0.09);
+function synthSwapSamples(): Float32Array {
+  const len = Math.floor(SAMPLE_RATE * 0.12);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    const freq = t < 0.04 ? 540 : 760;
+    const freq = t < 0.048 ? 587.33 : 880.0;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const env = Math.exp(-t * 32);
-    out[i] = Math.sin(phase) * env * 0.55;
+    const localT = t < 0.048 ? t : t - 0.048;
+    const env = Math.min(1, localT / 0.005) * Math.exp(-localT * 28);
+    out[i] = (Math.sin(phase) * 0.75 + Math.sin(phase * 2) * 0.25) * env * 0.72;
   }
-  return encodeMonoWav(out);
+  return out;
 }
 
-function synthMergeWav(noteIndex: number): ArrayBuffer {
+function synthMergeSamples(noteIndex: number): Float32Array {
   const baseFreq = PENTATONIC_HZ[Math.max(0, Math.min(PENTATONIC_HZ.length - 1, noteIndex))];
-  const len = Math.floor(SAMPLE_RATE * 0.28);
+  const len = Math.floor(SAMPLE_RATE * 0.3);
   const out = new Float32Array(len);
   let phase1 = 0;
   let phase2 = 0;
@@ -102,105 +120,104 @@ function synthMergeWav(noteIndex: number): ArrayBuffer {
 
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    // Slight upward pitch bend on initial pop
-    const pitchLift = 1 - 0.08 * Math.exp(-t * 55);
+    // Snappy upward bubble pop into crisp sparkle chime
+    const pitchLift = 1 - 0.1 * Math.exp(-t * 60);
     const f1 = baseFreq * pitchLift;
     phase1 += (Math.PI * 2 * f1) / SAMPLE_RATE;
     phase2 += (Math.PI * 2 * f1 * 2) / SAMPLE_RATE;
     popPhase += (Math.PI * 2 * (f1 * 1.5)) / SAMPLE_RATE;
 
-    const attack = Math.min(1, t / 0.008);
-    const decay = Math.exp(-t * 11.5);
-    const overtoneDecay = Math.exp(-t * 22);
-    const popEnv = Math.exp(-t * 48);
+    const attack = Math.min(1, t / 0.006);
+    const decay = Math.exp(-t * 10.5);
+    const overtoneDecay = Math.exp(-t * 20);
+    const popEnv = Math.exp(-t * 44);
 
     const sample =
       Math.sin(phase1) * 0.62 * decay +
-      Math.sin(phase2) * 0.22 * overtoneDecay +
-      Math.sin(popPhase) * 0.22 * popEnv;
-    out[i] = sample * attack * 0.8;
+      Math.sin(phase2) * 0.28 * overtoneDecay +
+      Math.sin(popPhase) * 0.26 * popEnv;
+    out[i] = Math.max(-0.96, Math.min(0.96, sample * attack * 0.9));
   }
-  return encodeMonoWav(out);
+  return out;
 }
 
-function synthKingFanfareWav(): ArrayBuffer {
-  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
-  const len = Math.floor(SAMPLE_RATE * 0.72);
+function synthKingFanfareSamples(): Float32Array {
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+  const len = Math.floor(SAMPLE_RATE * 0.85);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
     const startSample = Math.floor(idx * 0.068 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.01);
-      const env = Math.exp(-localT * 6.5) * attack;
+      const attack = Math.min(1, localT / 0.008);
+      const env = Math.exp(-localT * 5.8) * attack;
       const val =
-        (Math.sin(Math.PI * 2 * freq * localT) * 0.55 +
-          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.22) *
+        (Math.sin(Math.PI * 2 * freq * localT) * 0.56 +
+          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.26) *
         env *
-        0.34;
-      out[i] = Math.max(-0.95, Math.min(0.95, out[i] + val));
+        0.38;
+      out[i] = Math.max(-0.96, Math.min(0.96, out[i] + val));
     }
   });
-  return encodeMonoWav(out);
+  return out;
 }
 
-function synthSwirlWav(): ArrayBuffer {
-  const len = Math.floor(SAMPLE_RATE * 0.36);
+function synthSwirlSamples(): Float32Array {
+  const len = Math.floor(SAMPLE_RATE * 0.4);
   const out = new Float32Array(len);
   let phase = 0;
   let shimmer = 0;
   for (let i = 0; i < len; i++) {
     const p = i / len;
-    const freq = 220 + Math.sin(p * Math.PI * 2.5) * 140 + p * 360;
+    const freq = 320 + Math.sin(p * Math.PI * 3) * 160 + p * 460;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
     shimmer += (Math.PI * 2 * (freq * 1.5)) / SAMPLE_RATE;
-    const env = Math.sin(p * Math.PI) * 0.6;
+    const env = Math.sin(p * Math.PI) * 0.72;
     out[i] = (Math.sin(phase) * 0.65 + Math.sin(shimmer) * 0.35) * env;
   }
-  return encodeMonoWav(out);
+  return out;
 }
 
-function synthGameOverWav(): ArrayBuffer {
-  const notes = [440, 392, 329.63, 261.63];
-  const len = Math.floor(SAMPLE_RATE * 0.65);
+function synthGameOverSamples(): Float32Array {
+  const notes = [523.25, 440.0, 392.0, 329.63];
+  const len = Math.floor(SAMPLE_RATE * 0.72);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
-    const startSample = Math.floor(idx * 0.11 * SAMPLE_RATE);
+    const startSample = Math.floor(idx * 0.115 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.012);
-      const env = Math.exp(-localT * 8.5) * attack;
-      out[i] = Math.max(
-        -0.95,
-        Math.min(0.95, out[i] + Math.sin(Math.PI * 2 * freq * localT) * env * 0.35)
-      );
+      const attack = Math.min(1, localT / 0.01);
+      const env = Math.exp(-localT * 7.5) * attack;
+      const val =
+        (Math.sin(Math.PI * 2 * freq * localT) * 0.7 +
+          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.18) *
+        env *
+        0.4;
+      out[i] = Math.max(-0.96, Math.min(0.96, out[i] + val));
     }
   });
-  return encodeMonoWav(out);
+  return out;
 }
 
 class MobileSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
-  private initialized = false;
-  private unlocked = false;
+  private samplesReady = false;
+  private keepAlivePlaying = false;
 
-  private rawBuffers = new Map<SoundKey, ArrayBuffer>();
-  private decodedBuffers = new Map<SoundKey, AudioBuffer>();
-  private blobUrls = new Map<SoundKey, string>();
-  private silentUrl: string | null = null;
-  private silentAudio: HTMLAudioElement | null = null;
-  private htmlPool: HTMLAudioElement[] = [];
-  private poolCursor = 0;
-  private decodingStarted = false;
+  private rawSamples = new Map<SoundKey, Float32Array>();
+  private webBuffers = new Map<SoundKey, AudioBuffer>();
+  private dataUris = new Map<SoundKey, string>();
+  private htmlPools = new Map<SoundKey, HTMLAudioElement[]>();
+  private keepAliveAudio: HTMLAudioElement | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.setupAudioSession();
-      this.attachGlobalUnlockers();
+      this.attachGlobalListeners();
     }
   }
 
@@ -215,49 +232,119 @@ class MobileSoundEngine {
     }
   }
 
-  private ensureAssets(): void {
-    if (this.initialized || typeof window === 'undefined') return;
-    this.initialized = true;
+  private ensureSamples(): void {
+    if (this.samplesReady || typeof window === 'undefined') return;
+    this.samplesReady = true;
 
-    const register = (key: SoundKey, wav: ArrayBuffer) => {
-      this.rawBuffers.set(key, wav);
-      const blob = new Blob([wav], { type: 'audio/wav' });
-      this.blobUrls.set(key, URL.createObjectURL(blob));
-    };
-
-    register('drop', synthDropWav());
-    register('swap', synthSwapWav());
-    register('swirl', synthSwirlWav());
-    register('king', synthKingFanfareWav());
-    register('gameover', synthGameOverWav());
+    this.rawSamples.set('drop', synthDropSamples());
+    this.rawSamples.set('swap', synthSwapSamples());
+    this.rawSamples.set('swirl', synthSwirlSamples());
+    this.rawSamples.set('king', synthKingFanfareSamples());
+    this.rawSamples.set('gameover', synthGameOverSamples());
     for (let i = 0; i < PENTATONIC_HZ.length; i++) {
-      register(`merge-${i}`, synthMergeWav(i));
+      this.rawSamples.set(`merge-${i}`, synthMergeSamples(i));
     }
 
-    const silentBlob = new Blob([synthSilentWav()], { type: 'audio/wav' });
-    this.silentUrl = URL.createObjectURL(silentBlob);
-    const silentEl = new Audio(this.silentUrl);
-    silentEl.preload = 'auto';
-    silentEl.setAttribute('playsinline', 'true');
-    this.silentAudio = silentEl;
+    // Create looping silent keep-alive <audio> using an inline data URI to engage iOS Playback audio session
+    // even when the hardware Ring/Silent switch is on Silent.
+    const keepAliveUri = encodeMonoWavBase64(synthSilentKeepAliveSamples(), KEEP_ALIVE_RATE);
+    const keepEl = new Audio(keepAliveUri);
+    keepEl.loop = true;
+    keepEl.preload = 'auto';
+    keepEl.volume = 1.0;
+    keepEl.setAttribute('playsinline', '');
+    keepEl.setAttribute('webkit-playsinline', '');
+    this.keepAliveAudio = keepEl;
+  }
 
-    // Pre-create a small HTMLAudioElement pool for fallback playback (including iOS ringer-mute fallback)
-    for (let i = 0; i < 6; i++) {
-      const el = new Audio();
-      el.preload = 'auto';
-      el.setAttribute('playsinline', 'true');
-      this.htmlPool.push(el);
+  private ensureWebAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    this.ensureSamples();
+
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+
+      const compressor = this.ctx.createDynamicsCompressor();
+      const gain = this.ctx.createGain();
+      gain.gain.value = 1.0;
+      gain.connect(compressor);
+      compressor.connect(this.ctx.destination);
+      this.masterGain = gain;
+
+      // Populate ALL AudioBuffers synchronously — zero decodeAudioData latency or codec errors
+      for (const [key, samples] of this.rawSamples.entries()) {
+        try {
+          const buf = this.ctx.createBuffer(1, samples.length, SAMPLE_RATE);
+          buf.getChannelData(0).set(samples);
+          this.webBuffers.set(key, buf);
+        } catch {
+          // Ignore individual buffer failures
+        }
+      }
+    }
+
+    return this.ctx;
+  }
+
+  private getOrBuildDataUri(key: SoundKey): string | null {
+    const existing = this.dataUris.get(key);
+    if (existing) return existing;
+    const samples = this.rawSamples.get(key);
+    if (!samples) return null;
+    const uri = encodeMonoWavBase64(samples, SAMPLE_RATE);
+    this.dataUris.set(key, uri);
+    return uri;
+  }
+
+  private startKeepAlive(): void {
+    if (this.muted || !this.keepAliveAudio) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (this.keepAlivePlaying && !this.keepAliveAudio.paused) return;
+
+    try {
+      const p = this.keepAliveAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          this.keepAlivePlaying = true;
+        }).catch(() => {
+          this.keepAlivePlaying = false;
+        });
+      } else {
+        this.keepAlivePlaying = true;
+      }
+    } catch {
+      this.keepAlivePlaying = false;
     }
   }
 
-  private attachGlobalUnlockers(): void {
+  private stopKeepAlive(): void {
+    if (!this.keepAliveAudio) return;
+    try {
+      this.keepAliveAudio.pause();
+    } catch {
+      // Ignore pause errors
+    }
+    this.keepAlivePlaying = false;
+  }
+
+  private attachGlobalListeners(): void {
     const events: Array<keyof WindowEventMap> = [
       'touchstart',
       'touchend',
       'pointerdown',
+      'pointerup',
       'mousedown',
-      'keydown',
-      'click'
+      'click',
+      'keydown'
     ];
     const onGesture = () => {
       this.unlock();
@@ -265,6 +352,18 @@ class MobileSoundEngine {
     for (const evt of events) {
       window.addEventListener(evt, onGesture, { capture: true, passive: true });
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.stopKeepAlive();
+      } else if (!this.muted && this.ctx) {
+        this.setupAudioSession();
+        if (this.ctx.state !== 'running') {
+          void this.ctx.resume().catch(() => {});
+        }
+        this.startKeepAlive();
+      }
+    });
   }
 
   public isMuted(): boolean {
@@ -273,120 +372,128 @@ class MobileSoundEngine {
 
   public setMuted(next: boolean): void {
     this.muted = next;
-    if (!next) {
+    if (next) {
+      this.stopKeepAlive();
+    } else {
       this.unlock();
-      // Give immediate cheerful confirmation chime when unmuting
-      this.playKey('swap');
+      // Immediate cheerful confirmation chime so user confirms sound works
+      this.playKey('swap', 0.85);
     }
   }
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
     this.setupAudioSession();
-    this.ensureAssets();
+    this.ensureSamples();
 
-    // 1. Trigger HTML5 <audio> playback on gesture to activate iOS Safari media audio channel
-    if (!this.unlocked && this.silentAudio) {
-      this.silentAudio.currentTime = 0;
-      const p = this.silentAudio.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          this.unlocked = true;
-        }).catch(() => {
-          // Will retry on next gesture
-        });
-      }
+    if (!this.muted) {
+      this.startKeepAlive();
     }
 
-    // 2. Initialize & resume Web Audio Context
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-        const compressor = this.ctx.createDynamicsCompressor();
-        const gain = this.ctx.createGain();
-        gain.gain.value = 0.92;
-        gain.connect(compressor);
-        compressor.connect(this.ctx.destination);
-        this.masterGain = gain;
+    const ctx = this.ensureWebAudioContext();
+    if (ctx) {
+      // Handle BOTH 'suspended' AND iOS-specific 'interrupted' state
+      if (ctx.state !== 'running') {
+        void ctx.resume().catch(() => {});
       }
-    }
-
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume();
-      }
-      // Play 1-sample silent buffer directly inside user gesture
+      // Play 1-sample silent Web Audio buffer synchronously inside the gesture to wake iOS CoreAudio
       try {
-        const tiny = this.ctx.createBuffer(1, 1, SAMPLE_RATE);
-        const src = this.ctx.createBufferSource();
+        const tiny = ctx.createBuffer(1, 1, SAMPLE_RATE);
+        const src = ctx.createBufferSource();
         src.buffer = tiny;
-        src.connect(this.ctx.destination);
+        src.connect(ctx.destination);
         src.start(0);
       } catch {
-        // Ignore if already running or blocked
-      }
-
-      if (!this.decodingStarted) {
-        this.decodingStarted = true;
-        void this.decodeAllBuffers();
+        // Ignore if blocked before first gesture
       }
     }
   }
 
-  private async decodeAllBuffers(): Promise<void> {
-    if (!this.ctx) return;
-    for (const [key, ab] of this.rawBuffers.entries()) {
-      try {
-        const copy = ab.slice(0);
-        const audioBuf = await this.ctx.decodeAudioData(copy);
-        this.decodedBuffers.set(key, audioBuf);
-      } catch {
-        // HTMLAudio fallback will handle this key seamlessly
-      }
-    }
-  }
+  private playWebBuffer(key: SoundKey, volume: number): boolean {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    const buf = this.webBuffers.get(key);
+    if (!ctx || !master || !buf) return false;
 
-  private playHtmlFallback(key: SoundKey, volume = 0.78): void {
-    const url = this.blobUrls.get(key);
-    if (!url || this.htmlPool.length === 0) return;
-    const el = this.htmlPool[this.poolCursor % this.htmlPool.length];
-    this.poolCursor += 1;
     try {
-      el.pause();
-      el.src = url;
-      el.volume = volume;
-      el.currentTime = 0;
-      void el.play().catch(() => {
-        // Ignore autoplay rejection before first user tap
-      });
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = volume;
+      src.connect(g);
+      g.connect(master);
+      src.start(0);
+      return true;
     } catch {
-      // Ignore playback error
+      return false;
     }
   }
 
-  private playKey(key: SoundKey, volume = 0.85): void {
-    if (this.muted) return;
-    this.ensureAssets();
-    this.unlock();
+  private playHtmlFallback(key: SoundKey, volume = 0.85): void {
+    const uri = this.getOrBuildDataUri(key);
+    if (!uri) return;
 
-    const decoded = this.decodedBuffers.get(key);
-    if (this.ctx && this.masterGain && this.ctx.state === 'running' && decoded) {
-      try {
-        const src = this.ctx.createBufferSource();
-        src.buffer = decoded;
-        const g = this.ctx.createGain();
-        g.gain.value = volume;
-        src.connect(g);
-        g.connect(this.masterGain);
-        src.start(0);
+    let pool = this.htmlPools.get(key);
+    if (!pool) {
+      pool = [];
+      for (let i = 0; i < 2; i++) {
+        const el = new Audio(uri);
+        el.preload = 'auto';
+        el.setAttribute('playsinline', 'true');
+        el.setAttribute('webkit-playsinline', 'true');
+        pool.push(el);
+      }
+      this.htmlPools.set(key, pool);
+    }
+
+    const el = pool.find((a) => a.paused || a.ended) || pool[0];
+    try {
+      el.volume = Math.max(0, Math.min(1, volume));
+      // NEVER touch currentTime if readyState === 0 (avoids InvalidStateError on iOS Safari)
+      if (el.readyState >= 1) {
+        try {
+          el.currentTime = 0;
+        } catch {
+          // Ignore seek errors on unseekable media
+        }
+      }
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    } catch {
+      // Ignore playback errors
+    }
+  }
+
+  private playKey(key: SoundKey, volume = 0.9): void {
+    if (this.muted || typeof window === 'undefined') return;
+    this.setupAudioSession();
+    this.ensureSamples();
+    this.startKeepAlive();
+
+    const ctx = this.ensureWebAudioContext();
+    if (ctx) {
+      if (ctx.state === 'running') {
+        if (this.playWebBuffer(key, volume)) return;
+      } else {
+        // First tap or waking from iOS 'interrupted' state: resume and play immediately on resolve
+        void ctx
+          .resume()
+          .then(() => {
+            if (this.muted) return;
+            if (ctx.state === 'running' && this.playWebBuffer(key, volume)) {
+              return;
+            }
+            this.playHtmlFallback(key, volume);
+          })
+          .catch(() => {
+            if (!this.muted) this.playHtmlFallback(key, volume);
+          });
         return;
-      } catch {
-        // Fall through to HTMLAudio element
       }
     }
+
     this.playHtmlFallback(key, volume);
   }
 
@@ -401,31 +508,31 @@ class MobileSoundEngine {
   }
 
   public playDrop(): void {
-    this.playKey('drop', 0.78);
+    this.playKey('drop', 0.85);
   }
 
   public playSwap(): void {
-    this.playKey('swap', 0.72);
+    this.playKey('swap', 0.8);
   }
 
   public playMerge(tier: number, combo: number): void {
     const idx = Math.min(PENTATONIC_HZ.length - 1, Math.max(0, tier + Math.min(3, combo - 1)));
-    this.playKey(`merge-${idx}`, 0.92);
+    this.playKey(`merge-${idx}`, 0.95);
     this.vibrate(combo >= 2 ? 18 : 10);
   }
 
   public playKingFanfare(): void {
-    this.playKey('king', 0.95);
+    this.playKey('king', 1.0);
     this.vibrate(35);
   }
 
   public playSwirl(): void {
-    this.playKey('swirl', 0.85);
+    this.playKey('swirl', 0.9);
     this.vibrate(25);
   }
 
   public playGameOver(): void {
-    this.playKey('gameover', 0.82);
+    this.playKey('gameover', 0.88);
   }
 }
 

@@ -12,18 +12,18 @@
     "futureExpansion": "Drop lv2.webp..lv11.webp into ai-girls/{id}/ and toggle manifest to unlock all 144 variants"
   },
   "levelActionBlueprint": [
-    { "level": 1, "key": "lv1", "status": "generated", "actionTheme": "Initial Baby / Shy Peeking Pose — tiny curled-up mochi paws peeking out with curious sparkling dot eyes, soft blush, and mini floating bubble/zzz" },
-    { "level": 2, "key": "lv2", "status": "uses_base", "actionTheme": "Original Bongo-Mochi Greeting Pose (base)" },
-    { "level": 3, "key": "lv3", "status": "uses_base", "actionTheme": "Winking Cheer Pose (roadmap; currently uses base)" },
-    { "level": 4, "key": "lv4", "status": "uses_base", "actionTheme": "Happy Paw-Tap Dance Pose (roadmap; currently uses base)" },
-    { "level": 5, "key": "lv5", "status": "uses_base", "actionTheme": "Surprised Sparkle Gasp Pose (roadmap; currently uses base)" },
-    { "level": 6, "key": "lv6", "status": "uses_base", "actionTheme": "Smug Double-Peace Pose (roadmap; currently uses base)" },
-    { "level": 7, "key": "lv7", "status": "uses_base", "actionTheme": "Heart-Eyes Fan Pose (roadmap; currently uses base)" },
-    { "level": 8, "key": "lv8", "status": "uses_base", "actionTheme": "Charging Aura Focus Pose (roadmap; currently uses base)" },
-    { "level": 9, "key": "lv9", "status": "uses_base", "actionTheme": "Floating Starlight Levitation Pose (roadmap; currently uses base)" },
-    { "level": 10, "key": "lv10", "status": "uses_base", "actionTheme": "Dazzling Idol Stage Pose (roadmap; currently uses base)" },
-    { "level": 11, "key": "lv11", "status": "uses_base", "actionTheme": "Awakening Sovereign Halo Pose (roadmap; currently uses base)" },
-    { "level": 12, "key": "lv12", "status": "generated", "actionTheme": "Ultimate Max-Level Sovereign Celebration — radiant golden aura, sparkling starry eyes, joyful raised cheering paws, glowing miniature crown/starburst confetti" }
+    { "level": 1, "key": "lv1", "status": "generated", "actionTheme": "Unified Cloud-Peek Pose (photo-1 style) — chibi head peeking over a soft fluffy white cloud with tiny mochi paws resting on the cloud, glossy round black dot eyes, blush, and ':3' cat mouth, preserving each AI-girl's signature traits" },
+    { "level": 2, "key": "lv2", "status": "uses_base", "actionTheme": "Original Cat-Paw Greeting Pose (base, '6'/'7' removed leaving clean pink cat paws)" },
+    { "level": 3, "key": "lv3", "status": "uses_base", "actionTheme": "Winking Cheer Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 4, "key": "lv4", "status": "uses_base", "actionTheme": "Happy Paw-Tap Dance Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 5, "key": "lv5", "status": "uses_base", "actionTheme": "Surprised Sparkle Gasp Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 6, "key": "lv6", "status": "uses_base", "actionTheme": "Smug Double-Peace Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 7, "key": "lv7", "status": "uses_base", "actionTheme": "Heart-Eyes Fan Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 8, "key": "lv8", "status": "uses_base", "actionTheme": "Charging Aura Focus Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 9, "key": "lv9", "status": "uses_base", "actionTheme": "Floating Starlight Levitation Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 10, "key": "lv10", "status": "uses_base", "actionTheme": "Dazzling Idol Stage Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 11, "key": "lv11", "status": "uses_base", "actionTheme": "Awakening Sovereign Halo Pose (roadmap; currently uses cat-paw base)" },
+    { "level": 12, "key": "lv12", "status": "generated", "actionTheme": "Unified Starry-Crown Celebration Pose (photo-2 style) — radiant open-mouth ':D' smile, big golden 4-point starry eyes, both chubby white cat paws raised showing pink toe beans, floating glowing golden mini crown and sparkles, preserving each AI-girl's signature traits" }
   ],
   "characters": [
     {

@@ -1200,6 +1200,7 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
       const s = stateRef.current;
       if (!s.isPointerDown) return;
       e.preventDefault();
+      soundEngine.unlock();
       s.isPointerDown = false;
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -1212,6 +1213,10 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
       stateRef.current.isPointerDown = false;
     };
 
+    const handleTouchUnlock = () => {
+      soundEngine.unlock();
+    };
+
     return (
       <canvas
         ref={canvasRef}
@@ -1221,6 +1226,8 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onTouchStart={handleTouchUnlock}
+        onTouchEnd={handleTouchUnlock}
       />
     );
   }
