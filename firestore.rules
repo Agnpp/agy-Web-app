@@ -1,0 +1,219 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Active FatFish Pop Pop collections (server-owned backend-only via Cloud Run server.js IAM roles/datastore.user):
+//   1. /pop_pop_leaderboard/{playerId}: IP-hashed opaque player profile & best score (no raw IP or PII stored).
+//      All reads/writes go exclusively through Express server.js (/api/leaderboard, /api/me, /api/profile, /api/runs).
+//      Direct browser/client Firestore access is strictly denied.
+//   2. /pop_pop_runs/{runId}: IP-keyed individual match history records.
+//      All reads/writes go exclusively through Express server.js (/api/me, /api/runs).
+//      Direct browser/client Firestore access is strictly denied.
+// - Legacy FatFish Pop (v1 Ocean Game) collections preserved compatible on shared database:
+//   3. /leaderboard/{userId} and /runs/{runId}: strict owner-isolated Firebase Auth client rules retained.
+//
+// Access Matrix:
+// - /pop_pop_leaderboard/{playerId}: client read=denied, client write=denied (backend-only via Cloud Run server.js)
+// - /pop_pop_runs/{runId}: client read=denied, client write=denied (backend-only via Cloud Run server.js)
+// - /leaderboard/{userId} (legacy v1): public get + bounded list (1..50), owner-only create/update, delete=denied
+// - /runs/{runId} (legacy v1): owner-only get + bounded list (1..50), owner-only create/delete, update=denied
+// - /{document=**}: default deny
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es'];
+    }
+
+    function isValidDisplayName(name) {
+      return name is string
+        && name.size() >= 1
+        && name.size() <= 24
+        && name == name.trim()
+        && name.matches('^[^@\\x00-\\x1f\\x7f]+$');
+    }
+
+    // --- FatFish Pop Pop (12-Level AI-Girl Game) — Strict Backend-Only Access ---
+    // Express server.js handles IP hashing, rate limiting, validation, and Firestore REST access via Cloud Run IAM.
+
+    match /pop_pop_leaderboard/{playerId} {
+      allow read, write: if false;
+    }
+
+    match /pop_pop_runs/{runId} {
+      allow read, write: if false;
+    }
+
+    // --- Preserved FatFish Pop (v1 Ocean Game) Collections ---
+
+    function isValidLegacyLeaderboardEntry(data, userId) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'displayName',
+          'bestScore',
+          'highestCreature',
+          'kingCount',
+          'gamesPlayed',
+          'language',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'displayName',
+          'bestScore',
+          'highestCreature',
+          'kingCount',
+          'gamesPlayed',
+          'language',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidDisplayName(data.displayName)
+        && data.bestScore is int
+        && data.bestScore >= 0
+        && data.bestScore <= 999999
+        && data.highestCreature is int
+        && data.highestCreature >= 0
+        && data.highestCreature <= 10
+        && data.kingCount is int
+        && data.kingCount >= 0
+        && data.kingCount <= 10000
+        && (data.kingCount == 0 || (data.highestCreature == 10 && data.bestScore > 0))
+        && data.gamesPlayed is int
+        && data.gamesPlayed >= 1
+        && data.gamesPlayed <= 100000
+        && isValidLanguage(data.language)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLegacyRun(data) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'score',
+          'highestCreature',
+          'kingCount',
+          'maxCombo',
+          'merges',
+          'language',
+          'createdAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'score',
+          'highestCreature',
+          'kingCount',
+          'maxCombo',
+          'merges',
+          'language',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 999999
+        && data.highestCreature is int
+        && data.highestCreature >= 0
+        && data.highestCreature <= 10
+        && data.kingCount is int
+        && data.kingCount >= 0
+        && data.kingCount <= 100
+        && (data.kingCount == 0 || (data.highestCreature == 10 && data.score > 0 && data.merges > 0))
+        && data.maxCombo is int
+        && data.maxCombo >= 0
+        && data.maxCombo <= 50
+        && data.merges is int
+        && data.merges >= 0
+        && data.merges <= 5000
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isLegacyProfileOnlyUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'displayName',
+        'language',
+        'updatedAt'
+      ]);
+    }
+
+    function isLegacyGameCompletionUpdate() {
+      return areImmutableFieldsUnchanged(['ownerId'])
+        && request.resource.data.bestScore >= resource.data.bestScore
+        && request.resource.data.highestCreature >= resource.data.highestCreature
+        && request.resource.data.kingCount >= resource.data.kingCount
+        && request.resource.data.kingCount <= resource.data.kingCount + 100
+        && (
+          request.resource.data.gamesPlayed == resource.data.gamesPlayed + 1
+          || (resource.data.gamesPlayed == 100000 && request.resource.data.gamesPlayed == 100000)
+        );
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if true;
+      allow list: if request.query.limit is int
+        && request.query.limit >= 1
+        && request.query.limit <= 50;
+
+      allow create: if isOwner(userId)
+        && isValidLegacyLeaderboardEntry(request.resource.data, userId)
+        && request.resource.data.gamesPlayed == 1
+        && request.resource.data.kingCount <= 100;
+
+      allow update: if isOwner(userId)
+        && isValidLegacyLeaderboardEntry(request.resource.data, userId)
+        && (isLegacyProfileOnlyUpdate() || isLegacyGameCompletionUpdate());
+
+      allow delete: if false;
+    }
+
+    match /runs/{runId} {
+      allow get: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && request.query.limit is int
+        && request.query.limit >= 1
+        && request.query.limit <= 50;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidLegacyRun(request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

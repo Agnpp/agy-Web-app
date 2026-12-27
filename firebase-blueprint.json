@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "PopPopLeaderboardEntry": {
+      "title": "FatFish Pop Pop Leaderboard Entry",
+      "description": "Public best score record for a player on the global 12-level FatFish Pop Pop leaderboard, keyed server-side by an opaque SHA-256 IP hash (no raw IP or PII stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Opaque server-computed IP hash ID (ip_<20-hex>) owning this leaderboard entry (matches document ID; never raw IP).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player-chosen public nickname shown on the leaderboard (no email PII or control chars, trimmed 1-24 chars).",
+          "maxLength": 24
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Player's highest recorded score.",
+          "minimum": 0,
+          "maximum": 999999
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level index reached (0=Lv.1 through 11=Lv.12 Ultimate).",
+          "minimum": 0,
+          "maximum": 11
+        },
+        "ultimateCount": {
+          "type": "integer",
+          "description": "Total Lv.12 Ultimates synthesized across saved runs (0 unless highestLevel == 11).",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "bossCharacter": {
+          "type": "string",
+          "description": "AI-girl character ID showcased on the leaderboard (ai-01 through ai-12).",
+          "pattern": "^ai-(0[1-9]|1[0-2])$",
+          "maxLength": 8
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total saved games played by this IP profile (0 if profile was created by setting nickname prior to first game).",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "language": {
+          "type": "string",
+          "description": "Player UI locale code (zh-CN, zh-TW, en, ja, ko, es).",
+          "pattern": "^(zh-CN|zh-TW|en|ja|ko|es)$",
+          "maxLength": 10
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "bestScore",
+        "highestLevel",
+        "ultimateCount",
+        "bossCharacter",
+        "gamesPlayed",
+        "language",
+        "updatedAt"
+      ]
+    },
+    "PopPopGameRun": {
+      "title": "FatFish Pop Pop Game Run",
+      "description": "Individual 12-level game session record keyed by the player's server-hashed IP ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Opaque server-computed IP hash ID owning this run record.",
+          "maxLength": 128
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final score achieved in this run.",
+          "minimum": 0,
+          "maximum": 999999
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest level index reached in this run (0-11).",
+          "minimum": 0,
+          "maximum": 11
+        },
+        "ultimateCount": {
+          "type": "integer",
+          "description": "Number of Lv.12 Ultimates synthesized in this run (0 unless highestLevel == 11).",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "bossCharacter": {
+          "type": "string",
+          "description": "AI-girl character ID at the player's highest reached level.",
+          "pattern": "^ai-(0[1-9]|1[0-2])$",
+          "maxLength": 8
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest chain merge combo achieved in this run.",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "merges": {
+          "type": "integer",
+          "description": "Total merges performed in this run.",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "language": {
+          "type": "string",
+          "description": "UI locale used during this run.",
+          "pattern": "^(zh-CN|zh-TW|en|ja|ko|es)$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the run was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "score",
+        "highestLevel",
+        "ultimateCount",
+        "bossCharacter",
+        "maxCombo",
+        "merges",
+        "language",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/pop_pop_leaderboard/{playerId}": {
+      "schema": "PopPopLeaderboardEntry",
+      "description": "Backend-only global leaderboard collection for FatFish Pop Pop accessed via Express server.js (/api/leaderboard, /api/me, /api/profile, /api/runs)."
+    },
+    "/pop_pop_runs/{runId}": {
+      "schema": "PopPopGameRun",
+      "description": "Backend-only IP-keyed match history collection for FatFish Pop Pop accessed via Express server.js (/api/me, /api/runs)."
+    }
+  }
+}
