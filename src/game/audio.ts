@@ -7,20 +7,20 @@
 const SAMPLE_RATE = 44100;
 const KEEP_ALIVE_RATE = 22050;
 
-// Warm, mellow C4-to-C6 pentatonic scale (rounded bubble-marimba tone, zero harsh high treble)
+// Velvety, cozy G3-to-E5 pentatonic scale — warm marimba/water-drop register, NEVER shrill on phone speakers
 const PENTATONIC_HZ = [
-  261.63, // C4
-  293.66, // D4
-  329.63, // E4
-  392.0,  // G4
-  440.0,  // A4
-  523.25, // C5
-  587.33, // D5
-  659.25, // E5
-  783.99, // G5
-  880.0,  // A5
-  987.77, // B5
-  1046.5  // C6 (warm ceiling)
+  196.0,   // G3
+  220.0,   // A3
+  246.94,  // B3
+  293.66,  // D4
+  329.63,  // E4
+  392.0,   // G4
+  440.0,   // A4
+  493.88,  // B4
+  523.25,  // C5
+  587.33,  // D5
+  622.25,  // Eb5 / soft warm crest
+  659.25   // E5 (velvet ceiling — zero piercing high pitch)
 ];
 
 type SoundKey =
@@ -30,6 +30,19 @@ type SoundKey =
   | 'king'
   | 'gameover'
   | `merge-${number}`;
+
+// Gentle 1-pole digital lowpass filter applied directly to baked PCM so BOTH Web Audio and HTMLAudio sound silky-soft
+function applySoftLowpass(samples: Float32Array, cutoffHz: number, sampleRate = SAMPLE_RATE): Float32Array {
+  const rc = 1 / (2 * Math.PI * cutoffHz);
+  const dt = 1 / sampleRate;
+  const alpha = dt / (rc + dt);
+  let y = 0;
+  for (let i = 0; i < samples.length; i++) {
+    y = y + alpha * (samples[i] - y);
+    samples[i] = y;
+  }
+  return samples;
+}
 
 function encodeMonoWavBase64(samples: Float32Array, sampleRate = SAMPLE_RATE): string {
   const numSamples = samples.length;
@@ -78,128 +91,125 @@ function synthSilentKeepAliveSamples(): Float32Array {
 }
 
 function synthDropSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.11);
+  const len = Math.floor(SAMPLE_RATE * 0.095);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
     const progress = i / len;
-    // Soft underwater bubble bloop sweep (warm & rounded, no harsh upper harmonics)
-    const freq = 250 + Math.sin(progress * Math.PI) * 230 + progress * 120;
+    // Soft plump water-droplet plop (175Hz -> 320Hz, pillowy attack, zero sharp edge)
+    const freq = 175 + Math.sin(progress * Math.PI) * 125 + progress * 45;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const env = Math.sin(Math.min(1, progress / 0.14) * Math.PI * 0.5) * Math.exp(-t * 24);
-    out[i] = (Math.sin(phase) * 0.78 + Math.sin(phase * 2) * 0.14) * env * 0.68;
+    const attack = 0.5 - 0.5 * Math.cos(Math.min(1, t / 0.012) * Math.PI);
+    const decay = Math.exp(-t * 28);
+    out[i] = Math.sin(phase) * attack * decay * 0.62;
   }
-  return out;
+  return applySoftLowpass(out, 1100);
 }
 
 function synthSwapSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.1);
+  const len = Math.floor(SAMPLE_RATE * 0.095);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    const freq = t < 0.045 ? 440.0 : 587.33;
+    const freq = t < 0.042 ? 310.0 : 415.0;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const localT = t < 0.045 ? t : t - 0.045;
-    const env = Math.min(1, localT / 0.008) * Math.exp(-localT * 30);
-    out[i] = (Math.sin(phase) * 0.85 + Math.sin(phase * 2) * 0.12) * env * 0.58;
+    const localT = t < 0.042 ? t : t - 0.042;
+    const attack = 0.5 - 0.5 * Math.cos(Math.min(1, localT / 0.01) * Math.PI);
+    const env = attack * Math.exp(-localT * 32);
+    out[i] = Math.sin(phase) * env * 0.54;
   }
-  return out;
+  return applySoftLowpass(out, 1150);
 }
 
 function synthMergeSamples(noteIndex: number): Float32Array {
   const idx = Math.max(0, Math.min(PENTATONIC_HZ.length - 1, noteIndex));
-  const baseFreq = PENTATONIC_HZ[idx];
-  const len = Math.floor(SAMPLE_RATE * 0.28);
+  const targetFreq = PENTATONIC_HZ[idx];
+  const len = Math.floor(SAMPLE_RATE * 0.21);
   const out = new Float32Array(len);
   let phase1 = 0;
   let phase2 = 0;
-  let popPhase = 0;
 
-  // Taper overtones gently on higher notes so combos sound cozy & bubbly, never sharp
-  const harmonicScale = Math.max(0.35, 1 - idx * 0.055);
+  // Ultra-gentle woody warmth on lower notes, pure velvet sine on higher notes
+  const warm2nd = Math.max(0.03, 0.12 - idx * 0.008);
 
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    // Gentle round upward bubble-pop pitch bend
-    const pitchLift = 1 - 0.1 * Math.exp(-t * 50);
-    const f1 = baseFreq * pitchLift;
+    // Signature juicy mochi-bubble upward glide (0.64x -> 1.04x -> 1.0x): super soft & addictive!
+    const glide = 1 - 0.36 * Math.exp(-t * 48) + 0.04 * Math.exp(-t * 16);
+    const f1 = targetFreq * glide;
     phase1 += (Math.PI * 2 * f1) / SAMPLE_RATE;
     phase2 += (Math.PI * 2 * f1 * 2) / SAMPLE_RATE;
-    popPhase += (Math.PI * 2 * (f1 * 1.5)) / SAMPLE_RATE;
 
-    const attack = Math.min(1, t / 0.01);
-    const decay = Math.exp(-t * 11.5);
-    const overtoneDecay = Math.exp(-t * 25);
-    const popEnv = Math.exp(-t * 48);
+    // Silky 14ms raised-cosine attack removes ALL click/sharpness
+    const attack = 0.5 - 0.5 * Math.cos(Math.min(1, t / 0.014) * Math.PI);
+    const decay = Math.exp(-t * 16.5);
+    const tailFade = Math.min(1, (len - i) / (SAMPLE_RATE * 0.025));
 
     const sample =
-      Math.sin(phase1) * 0.72 * decay +
-      Math.sin(phase2) * 0.16 * harmonicScale * overtoneDecay +
-      Math.sin(popPhase) * 0.14 * harmonicScale * popEnv;
-    out[i] = Math.max(-0.92, Math.min(0.92, sample * attack * 0.8));
+      Math.sin(phase1) * 0.84 * decay +
+      Math.sin(phase2) * warm2nd * Math.exp(-t * 32);
+    out[i] = Math.max(-0.88, Math.min(0.88, sample * attack * tailFade * 0.78));
   }
-  return out;
+  return applySoftLowpass(out, 1250);
 }
 
 function synthKingFanfareSamples(): Float32Array {
-  // Warm major chord arpeggio (C5 -> C6) without shrill high frequencies
-  const notes = [392.0, 493.88, 587.33, 783.99, 1046.5];
+  // Warm dreamy kalimba chord arpeggio (D4 -> E5), cozy and joyful without harsh highs
+  const notes = [293.66, 369.99, 440.0, 587.33, 659.25];
   const len = Math.floor(SAMPLE_RATE * 0.78);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
-    const startSample = Math.floor(idx * 0.072 * SAMPLE_RATE);
+    const startSample = Math.floor(idx * 0.075 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.012);
-      const env = Math.exp(-localT * 6.2) * attack;
+      const attack = 0.5 - 0.5 * Math.cos(Math.min(1, localT / 0.016) * Math.PI);
+      const env = Math.exp(-localT * 6.8) * attack;
       const val =
-        (Math.sin(Math.PI * 2 * freq * localT) * 0.68 +
-          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.14) *
+        (Math.sin(Math.PI * 2 * freq * localT) * 0.78 +
+          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.08) *
         env *
         0.34;
-      out[i] = Math.max(-0.92, Math.min(0.92, out[i] + val));
+      out[i] = Math.max(-0.88, Math.min(0.88, out[i] + val));
     }
   });
-  return out;
+  return applySoftLowpass(out, 1350);
 }
 
 function synthSwirlSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.42);
+  const len = Math.floor(SAMPLE_RATE * 0.38);
   const out = new Float32Array(len);
   let phase = 0;
-  let shimmer = 0;
   for (let i = 0; i < len; i++) {
     const p = i / len;
-    const freq = 200 + Math.sin(p * Math.PI * 2.5) * 115 + p * 290;
+    const freq = 155 + Math.sin(p * Math.PI * 2.2) * 85 + p * 185;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    shimmer += (Math.PI * 2 * (freq * 1.5)) / SAMPLE_RATE;
     const env = Math.sin(p * Math.PI) * 0.62;
-    out[i] = (Math.sin(phase) * 0.72 + Math.sin(shimmer) * 0.24) * env;
+    out[i] = Math.sin(phase) * env;
   }
-  return out;
+  return applySoftLowpass(out, 1100);
 }
 
 function synthGameOverSamples(): Float32Array {
-  const notes = [440.0, 392.0, 329.63, 261.63];
-  const len = Math.floor(SAMPLE_RATE * 0.68);
+  const notes = [392.0, 329.63, 293.66, 220.0];
+  const len = Math.floor(SAMPLE_RATE * 0.65);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
     const startSample = Math.floor(idx * 0.115 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.014);
-      const env = Math.exp(-localT * 8.0) * attack;
+      const attack = 0.5 - 0.5 * Math.cos(Math.min(1, localT / 0.016) * Math.PI);
+      const env = Math.exp(-localT * 8.2) * attack;
       out[i] = Math.max(
-        -0.92,
-        Math.min(0.92, out[i] + Math.sin(Math.PI * 2 * freq * localT) * env * 0.36)
+        -0.88,
+        Math.min(0.88, out[i] + Math.sin(Math.PI * 2 * freq * localT) * env * 0.36)
       );
     }
   });
-  return out;
+  return applySoftLowpass(out, 1150);
 }
 
 class MobileSoundEngine {
@@ -331,8 +341,8 @@ class MobileSoundEngine {
 
       const lowpass = activeCtx.createBiquadFilter();
       lowpass.type = 'lowpass';
-      lowpass.frequency.value = 2600;
-      lowpass.Q.value = 0.7;
+      lowpass.frequency.value = 1400;
+      lowpass.Q.value = 0.65;
 
       const compressor = activeCtx.createDynamicsCompressor();
       const gain = activeCtx.createGain();

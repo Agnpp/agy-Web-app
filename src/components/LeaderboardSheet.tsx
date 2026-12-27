@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import { Crown, Edit3, History, RefreshCw, Trophy, X } from 'lucide-react';
-import {
-  LOCALES,
-  type LocaleCode,
-  type TranslationPack
-} from '../i18n/translations';
+import type { LocaleCode, TranslationPack } from '../i18n/translations';
 import type { GameRunRecord, LeaderboardEntry } from '../api/scores';
 import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
 import { AiGirlToken } from './AiGirlToken';
@@ -22,10 +18,6 @@ interface LeaderboardSheetProps {
   onRename: (nextName: string) => Promise<boolean>;
   onRefresh: () => Promise<void>;
   onClose: () => void;
-}
-
-function getFlagForLocale(code: LocaleCode): string {
-  return LOCALES.find((l) => l.code === code)?.flag ?? '🌐';
 }
 
 export function LeaderboardSheet({
@@ -215,7 +207,6 @@ export function LeaderboardSheet({
                       </div>
                       <div className="rank-info">
                         <div className="rank-name-row">
-                          <span className="rank-flag">{getFlagForLocale(entry.language)}</span>
                           <span className="rank-name">{entry.displayName}</span>
                           {entry.isMe && <span className="you-tag">{t.board.you}</span>}
                         </div>

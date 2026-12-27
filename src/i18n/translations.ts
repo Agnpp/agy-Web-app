@@ -4,16 +4,15 @@ export interface LocaleMeta {
   code: LocaleCode;
   label: string;
   shortLabel: string;
-  flag: string;
 }
 
 export const LOCALES: readonly LocaleMeta[] = [
-  { code: 'zh-CN', label: '简体中文', shortLabel: '简中', flag: '🇨🇳' },
-  { code: 'zh-TW', label: '繁體中文', shortLabel: '繁中', flag: '🇹🇼' },
-  { code: 'en', label: 'English', shortLabel: 'EN', flag: '🇺🇸' },
-  { code: 'ja', label: '日本語', shortLabel: '日本語', flag: '🇯🇵' },
-  { code: 'ko', label: '한국어', shortLabel: '한국어', flag: '🇰🇷' },
-  { code: 'es', label: 'Español', shortLabel: 'ES', flag: '🇪🇸' }
+  { code: 'zh-CN', label: '简体中文', shortLabel: '简中' },
+  { code: 'zh-TW', label: '繁體中文', shortLabel: '繁中' },
+  { code: 'en', label: 'English', shortLabel: 'EN' },
+  { code: 'ja', label: '日本語', shortLabel: '日本語' },
+  { code: 'ko', label: '한국어', shortLabel: '한국어' },
+  { code: 'es', label: 'Español', shortLabel: 'ES' }
 ] as const;
 
 export interface TranslationPack {
@@ -185,8 +184,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: '点顶部「阵容」按钮，可把任意喜欢的 AI 娘设为 Lv.1 萌芽或 Lv.12 终极 Boss！',
       tip3: '每次投放前可用「换位」微调顺序，合成充能满 100% 释放「Pop 旋涡」卷飞重排触发连消。',
       tip4: '两位 Lv.12 终极 AI 娘相遇将触发 +360 超级爆发！',
-      customizeBtn: '去调整 12 级阵容',
-      gotIt: '继续游玩',
+      customizeBtn: '去调整阵容',
+      gotIt: '继续',
       pointsSuffix: '分'
     },
     errors: {
@@ -273,8 +272,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: '點頂部「陣容」按鈕，自由安排喜愛的 AI 娘擔任 Lv.1 或 Lv.12 終極 Boss！',
       tip3: '每次投放前可用「換位」調整順序，充能滿 100% 釋放「Pop 旋渦」捲飛重排觸發連消。',
       tip4: '兩位 Lv.12 終極 AI 娘相遇將觸發 +360 超級爆發！',
-      customizeBtn: '調整 12 級陣容',
-      gotIt: '繼續遊玩',
+      customizeBtn: '去調整陣容',
+      gotIt: '繼續',
       pointsSuffix: '分'
     },
     errors: {
@@ -361,8 +360,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: 'Open Lineup to place any AI-Girl in any Lv.1–Lv.12 slot—poses switch automatically!',
       tip3: 'Use Swap before dropping and trigger Pop Swirl at 100% energy to toss & reshuffle the pile.',
       tip4: 'Merge two Lv.12 Ultimates for a +360 Pop Pop Supernova blast!',
-      customizeBtn: 'Customize 12-Level Lineup',
-      gotIt: 'Back to Game',
+      customizeBtn: 'Edit Lineup',
+      gotIt: 'Play',
       pointsSuffix: 'pts'
     },
     errors: {
@@ -449,8 +448,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: '「編成」から好きなAI娘をLv.1やLv.12ボスに自由設定できます！',
       tip3: '「入替」と100%で発動できる「Pop渦」で大きくシャッフル＆大連鎖を狙おう。',
       tip4: 'Lv.12同士を合体させると+360点のスーパー爆発！',
-      customizeBtn: '12段階編成を変更',
-      gotIt: 'ゲームに戻る',
+      customizeBtn: '編成を変更',
+      gotIt: '戻る',
       pointsSuffix: '点'
     },
     errors: {
@@ -537,8 +536,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: '라인업 편집에서 원하는 AI소녀를 Lv.1이나 Lv.12 최종 보스로 자유롭게 설정하세요!',
       tip3: '「교체」와 100% 충전되는 「Pop회오리」로 뒤섞어 연쇄 콤보를 노려보세요.',
       tip4: 'Lv.12 궁극 AI소녀 둘이 만나면 +360 슈퍼 폭발이 일어납니다!',
-      customizeBtn: '12단계 라인업 설정',
-      gotIt: '게임 계속하기',
+      customizeBtn: '라인업 변경',
+      gotIt: '계속',
       pointsSuffix: '점'
     },
     errors: {
@@ -625,8 +624,8 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       tip2: 'Abre Equipo para colocar a cualquier AI-Girl en cualquier nivel del 1 al 12.',
       tip3: 'Usa Cambiar antes de soltar y activa Pop Giro al 100% para mezclar y encadenar combos.',
       tip4: '¡Junta dos Lv.12 para desatar una explosión de +360 puntos!',
-      customizeBtn: 'Personalizar 12 niveles',
-      gotIt: 'Volver al juego',
+      customizeBtn: 'Editar equipo',
+      gotIt: 'Jugar',
       pointsSuffix: 'pts'
     },
     errors: {

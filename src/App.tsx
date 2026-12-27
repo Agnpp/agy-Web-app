@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Globe,
+  HelpCircle,
   RotateCcw,
   SlidersHorizontal,
   Trophy,
@@ -322,7 +323,6 @@ export function App() {
                       setLangMenuOpen(false);
                     }}
                   >
-                    <span className="lang-flag">{loc.flag}</span>
                     <span>{loc.label}</span>
                   </button>
                 ))}
@@ -401,6 +401,37 @@ export function App() {
         </button>
       </section>
 
+      {/* Top 12-Level Evolution Ladder (non-clickable display strip + dedicated '?' guide trigger) */}
+      <section className="evo-top-bar" aria-label={t.evolution.title}>
+        <div className="evo-strip evo-strip-12" aria-hidden="true">
+          {LEVEL_SPECS.map((spec) => {
+            const charId = lineup[spec.index];
+            return (
+              <div
+                key={spec.level}
+                className={`evo-dot ${spec.index <= snapshot.highestLevel ? 'reached' : ''}`}
+              >
+                <AiGirlToken
+                  characterId={charId}
+                  levelIndex={spec.index}
+                  size={20}
+                  title={`Lv.${spec.level} ${AI_GIRL_MAP[charId].names[locale]}`}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="evo-guide-btn"
+          onClick={() => setGuideOpen(true)}
+          aria-label={t.guide}
+          title={t.evolution.title}
+        >
+          <HelpCircle size={15} />
+        </button>
+      </section>
+
       {/* Main 12-Level Playfield */}
       <main className="stage-wrap">
         <div className="canvas-frame">
@@ -421,32 +452,8 @@ export function App() {
         </div>
       </main>
 
-      {/* Bottom 12-Level AI-Girl Ladder + Tactical Powers */}
+      {/* Bottom Tactical Powers Only (Zero accidental popup taps) */}
       <footer className="bottom-area">
-        <button
-          type="button"
-          className="evo-strip evo-strip-12"
-          onClick={() => setGuideOpen(true)}
-          aria-label={t.evolution.title}
-        >
-          {LEVEL_SPECS.map((spec) => {
-            const charId = lineup[spec.index];
-            return (
-              <div
-                key={spec.level}
-                className={`evo-dot ${spec.index <= snapshot.highestLevel ? 'reached' : ''}`}
-              >
-                <AiGirlToken
-                  characterId={charId}
-                  levelIndex={spec.index}
-                  size={21}
-                  title={`Lv.${spec.level} ${AI_GIRL_MAP[charId].names[locale]}`}
-                />
-              </div>
-            );
-          })}
-        </button>
-
         <div className="power-row">
           <button
             type="button"

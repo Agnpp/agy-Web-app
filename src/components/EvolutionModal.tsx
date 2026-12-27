@@ -70,19 +70,19 @@ export function EvolutionModal({
             <li>{t.evolution.tip4}</li>
           </ul>
 
-          <div className="gameover-actions">
+          <div className="evolution-actions">
             <button
               type="button"
-              className="secondary-btn"
+              className="secondary-btn evo-customize-btn"
               onClick={() => {
                 onClose();
                 onOpenLineup();
               }}
             >
-              <SlidersHorizontal size={16} />
+              <SlidersHorizontal size={15} />
               <span>{t.evolution.customizeBtn}</span>
             </button>
-            <button type="button" className="play-again-btn" onClick={onClose}>
+            <button type="button" className="play-again-btn evo-continue-btn" onClick={onClose}>
               {t.evolution.gotIt}
             </button>
           </div>
