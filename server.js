@@ -35,14 +35,14 @@ app.get('/avatar.jpg', (_req, res) => {
   res.sendFile(path.join(homeDir, 'avatar.jpg'));
 });
 
-// Convenience redirects to /pop-pop
-app.get(['/game', '/suika'], (_req, res) => {
-  res.redirect(302, '/pop-pop');
+// Convenience redirects to /game
+app.get(['/pop-pop', '/pop-pop/{*splat}', '/suika'], (_req, res) => {
+  res.redirect(302, '/game');
 });
 
-// FatFish Pop Pop mini-game static assets & SPA under /pop-pop
+// FatFish Pop Pop mini-game static assets & SPA under /game
 app.use(
-  '/pop-pop',
+  '/game',
   express.static(distDir, {
     index: 'index.html',
     maxAge: '7d',
@@ -54,7 +54,7 @@ app.use(
   })
 );
 
-app.get(['/pop-pop', '/pop-pop/{*splat}'], (_req, res) => {
+app.get(['/game', '/game/{*splat}'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'));
 });

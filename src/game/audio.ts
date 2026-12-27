@@ -1,8 +1,8 @@
 // Bulletproof mobile & iOS audio engine:
-// - Synchronous Web Audio AudioBuffer synthesis (zero async decodeAudioData lag)
+// - Synchronous 44.1kHz Web Audio AudioBuffer synthesis (zero async decodeAudioData lag)
 // - iOS Ring/Silent switch bypass via navigator.audioSession + looping inline data-URI keep-alive <audio>
-// - Handles iOS 'interrupted' + 'suspended' AudioContext states & visibilitychange pause/resume
-// - Pre-loaded data-URI HTMLAudioElement fallback without InvalidStateError on currentTime
+// - Zombie AudioContext recovery on background/tab/app return (visibilitychange, pagehide/pageshow, focus, statechange)
+// - Frozen-clock watchdog & InvalidStateError-free HTMLAudio fallback
 
 const SAMPLE_RATE = 44100;
 const KEEP_ALIVE_RATE = 22050;
@@ -84,7 +84,6 @@ function synthDropSamples(): Float32Array {
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
     const progress = i / len;
-    // Playful bubble-bloop sweep tuned for mobile speakers (340Hz -> 720Hz)
     const freq = 340 + Math.sin(progress * Math.PI) * 280 + progress * 160;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
     const attack = Math.min(1, t / 0.008);
@@ -120,7 +119,6 @@ function synthMergeSamples(noteIndex: number): Float32Array {
 
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    // Snappy upward bubble pop into crisp sparkle chime
     const pitchLift = 1 - 0.1 * Math.exp(-t * 60);
     const f1 = baseFreq * pitchLift;
     phase1 += (Math.PI * 2 * f1) / SAMPLE_RATE;
@@ -207,6 +205,13 @@ class MobileSoundEngine {
   private muted = false;
   private samplesReady = false;
   private keepAlivePlaying = false;
+  private keepAliveUri: string | null = null;
+
+  // Background-return & iOS zombie-AudioContext recovery state
+  private hiddenAt: number | null = null;
+  private needsContextRebuild = false;
+  private lastKnownCtxTime = -1;
+  private lastClockCheckAt = 0;
 
   private rawSamples = new Map<SoundKey, Float32Array>();
   private webBuffers = new Map<SoundKey, AudioBuffer>();
@@ -216,20 +221,45 @@ class MobileSoundEngine {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      this.setupAudioSession();
+      this.setupAudioSession(false);
       this.attachGlobalListeners();
     }
   }
 
-  private setupAudioSession(): void {
+  private setupAudioSession(forceRefresh = false): void {
     try {
       const nav = navigator as unknown as { audioSession?: { type: string } };
       if (nav.audioSession && 'type' in nav.audioSession) {
+        if (forceRefresh && nav.audioSession.type === 'playback') {
+          // Toggling ambient -> playback forces iOS 17+ Safari to re-acquire AVAudioSessionCategoryPlayback
+          nav.audioSession.type = 'ambient';
+        }
         nav.audioSession.type = 'playback';
       }
     } catch {
       // Ignore unsupported browsers
     }
+  }
+
+  private createKeepAliveElement(): HTMLAudioElement | null {
+    if (!this.keepAliveUri || typeof window === 'undefined') return null;
+    const keepEl = new Audio(this.keepAliveUri);
+    keepEl.loop = true;
+    keepEl.preload = 'auto';
+    keepEl.volume = 1.0;
+    keepEl.setAttribute('playsinline', '');
+    keepEl.setAttribute('webkit-playsinline', '');
+    // Track OS-initiated pauses (e.g. phone call / background / other app taking audio focus)
+    keepEl.addEventListener('pause', () => {
+      this.keepAlivePlaying = false;
+    });
+    keepEl.addEventListener('ended', () => {
+      this.keepAlivePlaying = false;
+    });
+    keepEl.addEventListener('stalled', () => {
+      this.keepAlivePlaying = false;
+    });
+    return keepEl;
   }
 
   private ensureSamples(): void {
@@ -245,21 +275,33 @@ class MobileSoundEngine {
       this.rawSamples.set(`merge-${i}`, synthMergeSamples(i));
     }
 
-    // Create looping silent keep-alive <audio> using an inline data URI to engage iOS Playback audio session
-    // even when the hardware Ring/Silent switch is on Silent.
-    const keepAliveUri = encodeMonoWavBase64(synthSilentKeepAliveSamples(), KEEP_ALIVE_RATE);
-    const keepEl = new Audio(keepAliveUri);
-    keepEl.loop = true;
-    keepEl.preload = 'auto';
-    keepEl.volume = 1.0;
-    keepEl.setAttribute('playsinline', '');
-    keepEl.setAttribute('webkit-playsinline', '');
-    this.keepAliveAudio = keepEl;
+    this.keepAliveUri = encodeMonoWavBase64(synthSilentKeepAliveSamples(), KEEP_ALIVE_RATE);
+    this.keepAliveAudio = this.createKeepAliveElement();
   }
 
-  private ensureWebAudioContext(): AudioContext | null {
+  private disposeWebAudioContext(): void {
+    const old = this.ctx;
+    this.ctx = null;
+    this.masterGain = null;
+    this.webBuffers.clear();
+    this.lastKnownCtxTime = -1;
+    this.lastClockCheckAt = 0;
+    if (old && old.state !== 'closed') {
+      try {
+        void old.close().catch(() => {});
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
+
+  private ensureWebAudioContext(forceRebuild = false): AudioContext | null {
     if (typeof window === 'undefined') return null;
     this.ensureSamples();
+
+    if (forceRebuild || (this.ctx && this.ctx.state === 'closed')) {
+      this.disposeWebAudioContext();
+    }
 
     if (!this.ctx) {
       const AudioCtx =
@@ -273,17 +315,28 @@ class MobileSoundEngine {
         return null;
       }
 
-      const compressor = this.ctx.createDynamicsCompressor();
-      const gain = this.ctx.createGain();
+      const activeCtx = this.ctx;
+      activeCtx.onstatechange = () => {
+        if (this.ctx !== activeCtx) return;
+        const st = activeCtx.state as string;
+        if (st === 'interrupted' || st === 'closed') {
+          // iOS interrupted the audio session — schedule clean rebuild on next user gesture
+          this.needsContextRebuild = true;
+          this.keepAlivePlaying = false;
+        }
+      };
+
+      const compressor = activeCtx.createDynamicsCompressor();
+      const gain = activeCtx.createGain();
       gain.gain.value = 1.0;
       gain.connect(compressor);
-      compressor.connect(this.ctx.destination);
+      compressor.connect(activeCtx.destination);
       this.masterGain = gain;
 
-      // Populate ALL AudioBuffers synchronously — zero decodeAudioData latency or codec errors
+      // Populate ALL AudioBuffers synchronously (< 1ms) — zero async decodeAudioData lag
       for (const [key, samples] of this.rawSamples.entries()) {
         try {
-          const buf = this.ctx.createBuffer(1, samples.length, SAMPLE_RATE);
+          const buf = activeCtx.createBuffer(1, samples.length, SAMPLE_RATE);
           buf.getChannelData(0).set(samples);
           this.webBuffers.set(key, buf);
         } catch {
@@ -305,9 +358,16 @@ class MobileSoundEngine {
     return uri;
   }
 
-  private startKeepAlive(): void {
-    if (this.muted || !this.keepAliveAudio) return;
+  private startKeepAlive(recreate = false): void {
+    if (this.muted) return;
     if (typeof document !== 'undefined' && document.hidden) return;
+    this.ensureSamples();
+
+    if (recreate || !this.keepAliveAudio) {
+      this.stopKeepAlive();
+      this.keepAliveAudio = this.createKeepAliveElement();
+    }
+    if (!this.keepAliveAudio) return;
     if (this.keepAlivePlaying && !this.keepAliveAudio.paused) return;
 
     try {
@@ -336,6 +396,35 @@ class MobileSoundEngine {
     this.keepAlivePlaying = false;
   }
 
+  private markBackgrounded(): void {
+    this.hiddenAt = Date.now();
+    this.stopKeepAlive();
+    if (this.ctx && this.ctx.state === 'running') {
+      try {
+        void this.ctx.suspend().catch(() => {});
+      } catch {
+        // Ignore suspend errors
+      }
+    }
+  }
+
+  private handleForegroundReturn(): void {
+    const awayMs = this.hiddenAt !== null ? Date.now() - this.hiddenAt : 1000;
+    this.hiddenAt = null;
+    // On iOS Safari/WKWebView, returning after switching apps/tabs frequently leaves the old
+    // AudioContext in an interrupted or frozen-clock zombie state; rebuild cleanly on next tap.
+    if (awayMs >= 250 || (this.ctx && this.ctx.state !== 'running')) {
+      this.needsContextRebuild = true;
+    }
+    if (!this.muted) {
+      this.setupAudioSession(true);
+      if (this.ctx && this.ctx.state !== 'running') {
+        void this.ctx.resume().catch(() => {});
+      }
+      this.startKeepAlive(true);
+    }
+  }
+
   private attachGlobalListeners(): void {
     const events: Array<keyof WindowEventMap> = [
       'touchstart',
@@ -355,15 +444,46 @@ class MobileSoundEngine {
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        this.stopKeepAlive();
-      } else if (!this.muted && this.ctx) {
-        this.setupAudioSession();
-        if (this.ctx.state !== 'running') {
-          void this.ctx.resume().catch(() => {});
-        }
-        this.startKeepAlive();
+        this.markBackgrounded();
+      } else {
+        this.handleForegroundReturn();
       }
     });
+
+    window.addEventListener('pagehide', () => {
+      this.markBackgrounded();
+    });
+
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted || this.hiddenAt !== null) {
+        this.handleForegroundReturn();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (this.hiddenAt !== null || (this.ctx && this.ctx.state !== 'running')) {
+        this.handleForegroundReturn();
+      }
+    });
+  }
+
+  private isAudioClockFrozen(ctx: AudioContext): boolean {
+    const now = performance.now();
+    if (this.lastClockCheckAt === 0) {
+      this.lastKnownCtxTime = ctx.currentTime;
+      this.lastClockCheckAt = now;
+      return false;
+    }
+    const elapsedMs = now - this.lastClockCheckAt;
+    if (elapsedMs < 350) {
+      return false;
+    }
+    const deltaAudio = ctx.currentTime - this.lastKnownCtxTime;
+    this.lastKnownCtxTime = ctx.currentTime;
+    this.lastClockCheckAt = now;
+    // If real wall-clock elapsed >= 350ms while ctx claims 'running' yet currentTime didn't advance,
+    // WebKit's CoreAudio render thread has stalled (zombie AudioContext).
+    return ctx.state === 'running' && deltaAudio <= 0.001;
   }
 
   public isMuted(): boolean {
@@ -375,24 +495,40 @@ class MobileSoundEngine {
     if (next) {
       this.stopKeepAlive();
     } else {
+      // Force fresh recovery if user toggles sound off/on to self-heal any OS interruption
+      this.needsContextRebuild = true;
       this.unlock();
-      // Immediate cheerful confirmation chime so user confirms sound works
       this.playKey('swap', 0.85);
     }
   }
 
   public unlock(): void {
     if (typeof window === 'undefined') return;
-    this.setupAudioSession();
     this.ensureSamples();
 
-    if (!this.muted) {
-      this.startKeepAlive();
+    let shouldRebuild = this.needsContextRebuild;
+    if (!shouldRebuild && this.ctx) {
+      const st = this.ctx.state as string;
+      if (st === 'interrupted' || st === 'closed' || this.isAudioClockFrozen(this.ctx)) {
+        shouldRebuild = true;
+      }
     }
 
-    const ctx = this.ensureWebAudioContext();
+    if (shouldRebuild) {
+      this.needsContextRebuild = false;
+      this.setupAudioSession(true);
+      if (!this.muted) {
+        this.startKeepAlive(true);
+      }
+    } else {
+      this.setupAudioSession(false);
+      if (!this.muted) {
+        this.startKeepAlive(false);
+      }
+    }
+
+    const ctx = this.ensureWebAudioContext(shouldRebuild);
     if (ctx) {
-      // Handle BOTH 'suspended' AND iOS-specific 'interrupted' state
       if (ctx.state !== 'running') {
         void ctx.resume().catch(() => {});
       }
@@ -439,8 +575,8 @@ class MobileSoundEngine {
       for (let i = 0; i < 2; i++) {
         const el = new Audio(uri);
         el.preload = 'auto';
-        el.setAttribute('playsinline', 'true');
-        el.setAttribute('webkit-playsinline', 'true');
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
         pool.push(el);
       }
       this.htmlPools.set(key, pool);
@@ -449,7 +585,6 @@ class MobileSoundEngine {
     const el = pool.find((a) => a.paused || a.ended) || pool[0];
     try {
       el.volume = Math.max(0, Math.min(1, volume));
-      // NEVER touch currentTime if readyState === 0 (avoids InvalidStateError on iOS Safari)
       if (el.readyState >= 1) {
         try {
           el.currentTime = 0;
@@ -468,21 +603,28 @@ class MobileSoundEngine {
 
   private playKey(key: SoundKey, volume = 0.9): void {
     if (this.muted || typeof window === 'undefined') return;
-    this.setupAudioSession();
     this.ensureSamples();
-    this.startKeepAlive();
 
-    const ctx = this.ensureWebAudioContext();
+    let ctx = this.ensureWebAudioContext(false);
+    if (ctx && (this.needsContextRebuild || this.isAudioClockFrozen(ctx))) {
+      this.needsContextRebuild = false;
+      this.setupAudioSession(true);
+      this.startKeepAlive(true);
+      ctx = this.ensureWebAudioContext(true);
+    } else {
+      this.setupAudioSession(false);
+      this.startKeepAlive(false);
+    }
+
     if (ctx) {
       if (ctx.state === 'running') {
         if (this.playWebBuffer(key, volume)) return;
       } else {
-        // First tap or waking from iOS 'interrupted' state: resume and play immediately on resolve
         void ctx
           .resume()
           .then(() => {
             if (this.muted) return;
-            if (ctx.state === 'running' && this.playWebBuffer(key, volume)) {
+            if (ctx && ctx.state === 'running' && this.playWebBuffer(key, volume)) {
               return;
             }
             this.playHtmlFallback(key, volume);
