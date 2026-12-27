@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
+  Check,
   Globe,
   HelpCircle,
   RotateCcw,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   LOCALES,
+  SOUND_MENU_TRANSLATIONS,
   TRANSLATIONS,
   detectInitialLocale,
   type LocaleCode
@@ -29,7 +31,11 @@ import {
   saveLineupPreference,
   type AiGirlId
 } from './game/aiGirls';
-import { soundEngine } from './game/audio';
+import {
+  SOUND_PACK_IDS,
+  soundEngine,
+  type SoundPackId
+} from './game/audio';
 import { AiGirlToken } from './components/AiGirlToken';
 import { LineupModal } from './components/LineupModal';
 import { LeaderboardSheet } from './components/LeaderboardSheet';
@@ -65,7 +71,9 @@ export function App() {
   const [locale, setLocale] = useState<LocaleCode>(() => detectInitialLocale());
   const [lineup, setLineup] = useState<AiGirlId[]>(() => loadSavedLineup());
   const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [soundMenuOpen, setSoundMenuOpen] = useState(false);
+  const [soundPack, setSoundPack] = useState<SoundPackId>(() => soundEngine.getPack());
+  const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [snapshot, setSnapshot] = useState<GameSnapshot>(INITIAL_SNAPSHOT);
   const [bestScore, setBestScore] = useState<number>(() => loadLocalBest());
   const [displayName, setDisplayName] = useState<string>(() => loadLocalNickname() || 'PopPlayer');
@@ -91,8 +99,10 @@ export function App() {
   const canvasRef = useRef<PopPopCanvasHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const soundMenuRef = useRef<HTMLDivElement | null>(null);
 
   const t = TRANSLATIONS[locale];
+  const soundCopy = SOUND_MENU_TRANSLATIONS[locale];
   const bossCharId = lineup[11] || 'ai-12';
 
   useEffect(() => {
@@ -106,15 +116,29 @@ export function App() {
   }, [locale, t.appSubtitle, t.appTitle]);
 
   useEffect(() => {
-    if (!langMenuOpen) return;
+    if (!langMenuOpen && !soundMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(target)) {
         setLangMenuOpen(false);
+      }
+      if (soundMenuOpen && soundMenuRef.current && !soundMenuRef.current.contains(target)) {
+        setSoundMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        setSoundMenuOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
-    return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, [langMenuOpen]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [langMenuOpen, soundMenuOpen]);
 
   const refreshScores = useCallback(async () => {
     setGlobalLoading(true);
@@ -273,8 +297,21 @@ export function App() {
     soundEngine.setMuted(next);
   }, [muted]);
 
+  const handleToggleSoundMenu = useCallback(() => {
+    soundEngine.unlock();
+    setLangMenuOpen(false);
+    setSoundMenuOpen((v) => !v);
+  }, []);
+
+  const handleSelectSoundPack = useCallback((nextPack: SoundPackId) => {
+    soundEngine.setPack(nextPack, true);
+    setSoundPack(nextPack);
+    setMuted(false);
+  }, []);
+
   const currentLocaleMeta = LOCALES.find((l) => l.code === locale) ?? LOCALES[0];
-  const anyModalOpen = lineupOpen || boardOpen || guideOpen || gameOverSnap !== null;
+  const anyModalOpen =
+    lineupOpen || boardOpen || guideOpen || gameOverSnap !== null || soundMenuOpen || langMenuOpen;
   const swirlReady = snapshot.tideEnergy >= 100 && !snapshot.isGameOver;
   const nextCharId = lineup[snapshot.nextLevelIndex] || lineup[1];
 
@@ -303,7 +340,10 @@ export function App() {
             <button
               type="button"
               className="pill-btn lang-btn"
-              onClick={() => setLangMenuOpen((v) => !v)}
+              onClick={() => {
+                setSoundMenuOpen(false);
+                setLangMenuOpen((v) => !v);
+              }}
               aria-expanded={langMenuOpen}
               aria-label="Language"
             >
@@ -333,7 +373,11 @@ export function App() {
           <button
             type="button"
             className="icon-circle-btn lineup-trigger-btn"
-            onClick={() => setLineupOpen(true)}
+            onClick={() => {
+              setLangMenuOpen(false);
+              setSoundMenuOpen(false);
+              setLineupOpen(true);
+            }}
             aria-label={t.lineupBtn}
             title={t.lineupBtn}
           >
@@ -343,27 +387,90 @@ export function App() {
           <button
             type="button"
             className="icon-circle-btn trophy-btn"
-            onClick={handleOpenLeaderboard}
+            onClick={() => {
+              setLangMenuOpen(false);
+              setSoundMenuOpen(false);
+              handleOpenLeaderboard();
+            }}
             aria-label={t.leaderboard}
             title={t.leaderboard}
           >
             <Trophy size={15} />
           </button>
 
-          <button
-            type="button"
-            className={`icon-circle-btn ${!muted ? 'sound-active' : ''}`}
-            onClick={toggleMute}
-            aria-label={muted ? t.soundOff : t.soundOn}
-            title={muted ? t.soundOff : t.soundOn}
-          >
-            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-          </button>
+          <div className="sound-picker" ref={soundMenuRef}>
+            <button
+              type="button"
+              className={`icon-circle-btn ${!muted ? 'sound-active' : ''} ${soundMenuOpen ? 'menu-open' : ''}`}
+              onClick={handleToggleSoundMenu}
+              aria-expanded={soundMenuOpen}
+              aria-haspopup="menu"
+              aria-label={soundCopy.title}
+              title={`${soundCopy.title} · ${muted ? t.soundOff : soundCopy.packs[soundPack].name}`}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+
+            {soundMenuOpen && (
+              <div className="sound-menu" role="menu" aria-label={soundCopy.title}>
+                <div className="sound-menu-head">
+                  <div className="sound-menu-title-wrap">
+                    <span className="sound-menu-title">{soundCopy.title}</span>
+                    <span className="sound-menu-hint">{soundCopy.tapPreview}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`sound-mute-pill ${muted ? 'is-muted' : ''}`}
+                    onClick={toggleMute}
+                    aria-pressed={muted}
+                  >
+                    {muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                    <span>{muted ? t.soundOff : t.soundOn}</span>
+                  </button>
+                </div>
+
+                <div className="sound-option-list">
+                  {SOUND_PACK_IDS.map((packId) => {
+                    const meta = soundCopy.packs[packId];
+                    const isSelected = soundPack === packId;
+                    return (
+                      <button
+                        key={packId}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected && !muted}
+                        data-sound-pack={packId}
+                        className={`sound-option ${isSelected ? 'active' : ''} ${muted ? 'is-muted' : ''}`}
+                        onClick={() => handleSelectSoundPack(packId)}
+                      >
+                        <span className="sound-opt-main">
+                          <span className={`sound-dot pack-${packId}`} aria-hidden="true" />
+                          <span className="sound-opt-text">
+                            <span className="sound-opt-name">{meta.name}</span>
+                            <span className="sound-opt-desc">{meta.desc}</span>
+                          </span>
+                        </span>
+                        {isSelected && (
+                          <span className="sound-opt-check" aria-hidden="true">
+                            <Check size={14} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
             className="icon-circle-btn"
-            onClick={handleRestart}
+            onClick={() => {
+              setLangMenuOpen(false);
+              setSoundMenuOpen(false);
+              handleRestart();
+            }}
             aria-label={t.restart}
             title={t.restart}
           >

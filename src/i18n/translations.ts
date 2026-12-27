@@ -1,3 +1,5 @@
+import type { SoundPackId } from '../game/audio';
+
 export type LocaleCode = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'es';
 
 export interface LocaleMeta {
@@ -631,6 +633,81 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     errors: {
       saveFailed: 'No se pudo sincronizar ahora. Inténtalo de nuevo.',
       nicknameInvalid: 'Escribe un apodo válido de 1 a 24 caracteres.'
+    }
+  }
+};
+
+export interface SoundMenuCopy {
+  title: string;
+  tapPreview: string;
+  packs: Record<SoundPackId, { name: string; desc: string }>;
+}
+
+export const SOUND_MENU_TRANSLATIONS: Record<LocaleCode, SoundMenuCopy> = {
+  'zh-CN': {
+    title: '音效风格',
+    tapPreview: '点击即试听并切换',
+    packs: {
+      mochi: { name: '柔糯水滴', desc: '轻柔解压 · 默认' },
+      crystal: { name: '清脆泡泡', desc: '经典明亮 · 灵动' },
+      wood: { name: '治愈木琴', desc: '温润敲击 · 原木' },
+      musicbox: { name: '梦幻八音盒', desc: '清甜星光 · 治愈' },
+      arcade: { name: '像素电玩', desc: '复古跳动 · 趣味' }
+    }
+  },
+  'zh-TW': {
+    title: '音效風格',
+    tapPreview: '點擊即試聽並切換',
+    packs: {
+      mochi: { name: '柔糯水滴', desc: '輕柔解壓 · 預設' },
+      crystal: { name: '清脆泡泡', desc: '經典明亮 · 靈動' },
+      wood: { name: '治癒木琴', desc: '溫潤敲擊 · 原木' },
+      musicbox: { name: '夢幻八音盒', desc: '清甜星光 · 治癒' },
+      arcade: { name: '像素電玩', desc: '復古跳動 · 趣味' }
+    }
+  },
+  en: {
+    title: 'Sound Style',
+    tapPreview: 'Tap to preview & apply',
+    packs: {
+      mochi: { name: 'Mochi Drop', desc: 'Soft & cozy · Default' },
+      crystal: { name: 'Crystal Pop', desc: 'Classic bright chime' },
+      wood: { name: 'Wood Marimba', desc: 'Warm wooden tap' },
+      musicbox: { name: 'Music Box', desc: 'Dreamy celesta bell' },
+      arcade: { name: 'Retro Arcade', desc: 'Playful 8-bit bloop' }
+    }
+  },
+  ja: {
+    title: 'サウンドスタイル',
+    tapPreview: 'タップで試聴・切替',
+    packs: {
+      mochi: { name: 'もち水滴', desc: 'やさしい癒し・標準' },
+      crystal: { name: 'クリスタル', desc: '爽やか定番バブル' },
+      wood: { name: '木琴マリンバ', desc: 'ぬくもり木製タップ' },
+      musicbox: { name: 'オルゴール', desc: 'きらめく夢色ベル' },
+      arcade: { name: 'レトロゲーム', desc: '楽しい8bitポップ' }
+    }
+  },
+  ko: {
+    title: '효과음 스타일',
+    tapPreview: '탭하여 미리듣기·변경',
+    packs: {
+      mochi: { name: '모찌 물방울', desc: '부드러운 힐링 · 기본' },
+      crystal: { name: '크리스탈 팝', desc: '클래식 맑은 버블' },
+      wood: { name: '우드 마림바', desc: '따뜻한 목금 타격감' },
+      musicbox: { name: '오르골', desc: '몽환적인 별빛 벨' },
+      arcade: { name: '레트로 아케이드', desc: '통통 튀는 8비트' }
+    }
+  },
+  es: {
+    title: 'Estilo de audio',
+    tapPreview: 'Toca para probar y elegir',
+    packs: {
+      mochi: { name: 'Gota Mochi', desc: 'Suave y cálido · Base' },
+      crystal: { name: 'Burbuja Cristal', desc: 'Clásico brillante' },
+      wood: { name: 'Marimba Madera', desc: 'Toque cálido natural' },
+      musicbox: { name: 'Caja Musical', desc: 'Campanilla soñadora' },
+      arcade: { name: 'Arcade Retro', desc: 'Chiptune divertido' }
     }
   }
 };
