@@ -1,25 +1,28 @@
-# FatFish · FatFish Pop (胖鱼大进化)
+# FatFish Pop Pop · AI娘 12 级自由合成
 
-Personal homepage for **FatFish** (`https://fatfish.cloud.run`) bundled with **FatFish Pop (胖鱼大进化)** — an original, mobile-first, 6-language deep-sea marine creature physics merge mini-game served at `/game`.
+Improved game branch (`feat/fatfish-pop-pop`) built on top of the FatFish portal (`https://fatfish.cloud.run`), serving **FatFish Pop Pop** at `/pop-pop`.
 
-## Highlights
+## What's New in FatFish Pop Pop
 
-- **Homepage (`/`)**: Preserved FatFish profile card (`home/index.html`, `home/avatar.jpg`) with a built-in mini-game entry card linking to `/game`.
-- **Original Deep-Sea Evolution Game (`/game`)**:
-  - 11 original hand-crafted Canvas 2D marine creatures (Sea Pearl → Golden FatFish King + Double King Supernova).
-  - Matter.js 120Hz sub-stepped physics with zero-tunneling walls and true 1:1 circular scaling across mobile screens.
-  - Tactical twists: **Swap (换位)** before dropping + rechargeable **Tide Surge / Current Swirl (潮汐充能 / 海流旋涡)**.
-  - Dual-path mobile audio engine (synthesized PCM WAV buffers, iOS `audioSession.type = 'playback'`, Web Audio + HTMLAudio fallback).
-- **6 Languages**: Automatic browser locale detection + instant switcher (`简体中文`, `繁體中文`, `English`, `日本語`, `한국어`, `Español`).
-- **Cloud Leaderboard & History**: Instant play with optional Google Sign-In to save runs, appear on the public Global Top 50 leaderboard, edit public nickname, and view personal history (backed by Firestore with audited security rules in `firestore.rules`).
+- **12 AI-Girl Characters × 12 Customizable Levels (`144`-Variant Extensible Architecture)**:
+  - Structured character visual bible recorded in [`docs/ai-girls-bible.json`](docs/ai-girls-bible.json).
+  - **36 live high-DPI WebP assets** in `public/ai-girls/ai-01..12/`:
+    - `lv1.webp` (12 newly generated initial baby/curious poses)
+    - `base.webp` (12 spotless cleaned original AI-girl portraits for Lv.2–Lv.11)
+    - `lv12.webp` (12 newly generated radiant ultimate celebration poses)
+  - Any of the 12 AI-girls can be placed at **any level from Lv.1 to Lv.12** via the built-in mobile **Lineup Customizer** (tap two slots to swap, shuffle, reverse, reset, plus live 3-pose preview).
+- **12-Level Physics + Tactical Twists**:
+  - 120Hz sub-stepped Matter.js physics with 80px anti-tunneling walls and true 1:1 circular scaling across mobile screens.
+  - **Swap (换位)** before dropping + rechargeable **Pop Swirl (旋涡)** at 100% energy + **Double Lv.12 Pop Pop Supernova (+360 pts)**.
+- **6 Languages + Dual-Path Mobile Audio + Cloud Leaderboard**:
+  - `简体中文`, `繁體中文`, `English`, `日本語`, `한국어`, `Español` with browser auto-detection.
+  - Pre-baked PCM WAV sound engine with iOS `audioSession.type = 'playback'` and HTMLAudio fallback.
+  - Dedicated Firestore `pop_pop_leaderboard` & `pop_pop_runs` collections showcasing each player's chosen Lv.12 AI-girl boss.
 
 ## Local Development
 
 ```bash
 bun install        # or: npm install
-bun run build      # type-check and build /game bundle to dist/
-npm start          # starts Node.js Express server on http://localhost:8080
+bun run build      # type-check and build /pop-pop bundle to dist/
+npm start          # serves / (homepage) and /pop-pop (game) on http://localhost:8080
 ```
-
-- Homepage: `http://localhost:8080/`
-- Game: `http://localhost:8080/game`

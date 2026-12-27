@@ -12,13 +12,15 @@ import {
   type LeaderboardEntry
 } from '../firebase/leaderboard';
 import { getStandaloneBrowserUrl } from '../firebase/config';
-import { CreatureIcon } from './CreatureIcon';
+import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
+import { AiGirlToken } from './AiGirlToken';
 
 interface LeaderboardSheetProps {
   open: boolean;
   t: TranslationPack;
   locale: LocaleCode;
   user: User | null;
+  bossCharacter: AiGirlId;
   globalEntries: LeaderboardEntry[];
   globalLoading: boolean;
   myRuns: GameRunRecord[];
@@ -39,6 +41,7 @@ export function LeaderboardSheet({
   t,
   locale,
   user,
+  bossCharacter,
   globalEntries,
   globalLoading,
   myRuns,
@@ -78,7 +81,7 @@ export function LeaderboardSheet({
     setNameSaving(true);
     setNameError(null);
     try {
-      const ok = await updatePlayerNickname(trimmed, locale);
+      const ok = await updatePlayerNickname(trimmed, locale, bossCharacter);
       if (ok) {
         setEditingName(false);
         setNameSavedBadge(true);
@@ -112,7 +115,7 @@ export function LeaderboardSheet({
               <div className="player-identity">
                 <span className="player-dot" />
                 <span className="player-name-label">
-                  {myBoardEntry?.displayName || user.displayName || 'Diver'}
+                  {myBoardEntry?.displayName || user.displayName || 'Player'}
                 </span>
                 {myRankIndex >= 0 && <span className="rank-chip">#{myRankIndex + 1}</span>}
                 {nameSavedBadge && <span className="saved-chip">{t.board.saved}</span>}
@@ -226,10 +229,11 @@ export function LeaderboardSheet({
                         )}
                       </div>
                       <div className="rank-creature">
-                        <CreatureIcon
-                          tier={entry.highestCreature}
-                          size={30}
-                          title={t.creatures[entry.highestCreature] || ''}
+                        <AiGirlToken
+                          characterId={entry.bossCharacter}
+                          levelIndex={entry.highestLevel}
+                          size={32}
+                          title={AI_GIRL_MAP[entry.bossCharacter].names[locale]}
                         />
                       </div>
                       <div className="rank-info">
@@ -239,7 +243,9 @@ export function LeaderboardSheet({
                           {isMe && <span className="you-tag">{t.board.you}</span>}
                         </div>
                         <div className="rank-sub">
-                          <span>👑 ×{entry.kingCount}</span>
+                          <span>Lv.{entry.highestLevel + 1}</span>
+                          <span>·</span>
+                          <span>👑 ×{entry.ultimateCount}</span>
                           <span>·</span>
                           <span>
                             {entry.gamesPlayed} {t.board.gamesUnit}
@@ -280,16 +286,21 @@ export function LeaderboardSheet({
               {myRuns.map((run) => (
                 <li key={run.id} className="rank-row history-row">
                   <div className="rank-creature">
-                    <CreatureIcon
-                      tier={run.highestCreature}
-                      size={32}
-                      title={t.creatures[run.highestCreature] || ''}
+                    <AiGirlToken
+                      characterId={run.bossCharacter}
+                      levelIndex={run.highestLevel}
+                      size={34}
+                      title={AI_GIRL_MAP[run.bossCharacter].names[locale]}
                     />
                   </div>
                   <div className="rank-info">
                     <div className="rank-name-row">
-                      <span className="rank-name">{t.creatures[run.highestCreature]}</span>
-                      {run.kingCount > 0 && <span className="king-pill">👑 ×{run.kingCount}</span>}
+                      <span className="rank-name">
+                        Lv.{run.highestLevel + 1} · {AI_GIRL_MAP[run.bossCharacter].names[locale]}
+                      </span>
+                      {run.ultimateCount > 0 && (
+                        <span className="king-pill">👑 ×{run.ultimateCount}</span>
+                      )}
                     </div>
                     <div className="rank-sub">
                       <span>

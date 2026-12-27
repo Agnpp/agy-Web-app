@@ -6,13 +6,17 @@ import React, {
 } from 'react';
 import Matter from 'matter-js';
 import {
-  CREATURES,
-  DOUBLE_KING_BONUS,
-  KING_TIER,
-  MAX_SPAWN_TIER,
-  drawCreature,
-  type CreatureMood
-} from './creatures';
+  AI_GIRL_MAP,
+  DOUBLE_ULTIMATE_BONUS,
+  LEVEL_SPECS,
+  MAX_LEVEL_INDEX,
+  MAX_SPAWN_LEVEL_INDEX,
+  getOrLoadSprite,
+  getVariantForLevel,
+  preloadAll36Sprites,
+  preloadLineupSprites,
+  type AiGirlId
+} from './aiGirls';
 import { soundEngine } from './audio';
 import type { TranslationPack } from '../i18n/translations';
 
@@ -24,45 +28,46 @@ const BOX_RIGHT = WORLD_WIDTH - WALL_THICKNESS;
 const BOX_BOTTOM = WORLD_HEIGHT - WALL_THICKNESS;
 const DROP_Y = 44;
 const DANGER_Y = 96;
-const DROP_COOLDOWN_MS = 380;
+const DROP_COOLDOWN_MS = 370;
 const DANGER_HOLD_MS = 2200;
 const GRACE_MS = 1150;
 const COMBO_WINDOW_MS = 1500;
 
 export interface GameSnapshot {
   score: number;
-  currentTier: number;
-  nextTier: number;
-  highestCreature: number;
-  kingCount: number;
+  currentLevelIndex: number;
+  nextLevelIndex: number;
+  highestLevel: number; // 0..11
+  ultimateCount: number; // number of Lv.12 Ultimates created
   maxCombo: number;
   merges: number;
-  tideEnergy: number; // 0..100, reusable Current Swirl power at 100
-  canSwap: boolean; // 1 swap per drop
+  tideEnergy: number; // 0..100
+  canSwap: boolean;
   isGameOver: boolean;
   dangerRatio: number;
 }
 
-export interface OceanCanvasHandle {
+export interface PopPopCanvasHandle {
   restart: () => void;
   triggerSwirl: () => boolean;
   swapNext: () => boolean;
 }
 
-interface OceanCanvasProps {
+interface PopPopCanvasProps {
   t: TranslationPack;
+  lineup: readonly AiGirlId[];
   paused: boolean;
   onSnapshot: (snap: GameSnapshot) => void;
   onGameOver: (finalSnap: GameSnapshot) => void;
   onToast: (message: string) => void;
 }
 
-interface CreatureMeta {
-  tier: number;
+interface TokenMeta {
+  levelIndex: number; // 0..11
   bornAt: number;
   popUntil: number;
   excitedUntil: number;
-  blinkOffset: number;
+  phaseOffset: number;
 }
 
 interface Particle {
@@ -105,7 +110,7 @@ interface AmbientBubble {
   phase: number;
 }
 
-function pickRandomSpawnTier(dropsCount: number): number {
+function pickRandomSpawnLevel(dropsCount: number): number {
   if (dropsCount < 3) {
     const r = Math.random();
     if (r < 0.45) return 0;
@@ -114,15 +119,15 @@ function pickRandomSpawnTier(dropsCount: number): number {
   }
   const weights = [0.28, 0.25, 0.22, 0.16, 0.09];
   let roll = Math.random();
-  for (let i = 0; i <= MAX_SPAWN_TIER; i++) {
+  for (let i = 0; i <= MAX_SPAWN_LEVEL_INDEX; i++) {
     roll -= weights[i];
     if (roll <= 0) return i;
   }
   return 0;
 }
 
-function clampAimX(rawX: number, tier: number): number {
-  const radius = CREATURES[tier].radius;
+function clampAimX(rawX: number, levelIndex: number): number {
+  const radius = LEVEL_SPECS[levelIndex].radius;
   const minX = BOX_LEFT + radius + 3;
   const maxX = BOX_RIGHT - radius - 3;
   return Math.max(minX, Math.min(maxX, rawX));
@@ -130,12 +135,12 @@ function clampAimX(rawX: number, tier: number): number {
 
 function createAmbientBubbles(): AmbientBubble[] {
   const list: AmbientBubble[] = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     list.push({
       x: BOX_LEFT + 16 + Math.random() * (BOX_RIGHT - BOX_LEFT - 32),
       y: DANGER_Y + Math.random() * (BOX_BOTTOM - DANGER_Y),
-      r: 2 + Math.random() * 4.2,
-      speed: 0.22 + Math.random() * 0.42,
+      r: 2 + Math.random() * 4,
+      speed: 0.22 + Math.random() * 0.4,
       drift: 0.3 + Math.random() * 0.5,
       phase: Math.random() * Math.PI * 2
     });
@@ -143,24 +148,175 @@ function createAmbientBubbles(): AmbientBubble[] {
   return list;
 }
 
-export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
-  function OceanCanvas({ t, paused, onSnapshot, onGameOver, onToast }, ref) {
+function drawAiGirlMedallion(
+  ctx: CanvasRenderingContext2D,
+  charId: AiGirlId,
+  levelIndex: number,
+  x: number,
+  y: number,
+  radius: number,
+  angle: number,
+  scale: number,
+  now: number,
+  phaseOffset: number,
+  isNearDanger: boolean,
+  isExcited: boolean
+): void {
+  const girl = AI_GIRL_MAP[charId];
+  const spec = LEVEL_SPECS[levelIndex];
+  const variant = getVariantForLevel(levelIndex);
+  const sprite = getOrLoadSprite(charId, variant);
+
+  // Subtle level-specific micro-motion so every level feels distinct & alive
+  let microScaleX = 1;
+  let microScaleY = 1;
+  let microRot = 0;
+  if (spec.motionStyle === 'shy-bob') {
+    microRot = Math.sin(now * 0.0055 + phaseOffset) * 0.05;
+  } else if (spec.motionStyle === 'hop-pulse') {
+    const p = Math.sin(now * 0.0045 + phaseOffset) * 0.025;
+    microScaleX = 1 + p;
+    microScaleY = 1 - p;
+  } else if (spec.motionStyle === 'spark-tilt') {
+    microRot = Math.sin(now * 0.004 + phaseOffset) * 0.035;
+  } else if (spec.motionStyle === 'sovereign-halo') {
+    const p = Math.sin(now * 0.004 + phaseOffset) * 0.018;
+    microScaleX = 1 + p;
+    microScaleY = 1 + p;
+  }
+
+  const r = radius * scale;
+  if (r <= 1) return;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Lv.12 Ultimate Golden Aura & Orbiting Sparkles behind medallion
+  if (levelIndex === MAX_LEVEL_INDEX) {
+    const auraGrad = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.16);
+    auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.5)');
+    auraGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)');
+    auraGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.16, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (levelIndex >= 7 || isExcited) {
+    // Soft glow halo for high tiers (Lv.8..11) or freshly merged tokens
+    const auraGrad = ctx.createRadialGradient(0, 0, r * 0.86, 0, 0, r * 1.1);
+    auraGrad.addColorStop(0, `${girl.glowColor}55`);
+    auraGrad.addColorStop(1, `${girl.glowColor}00`);
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.rotate(angle + microRot);
+  ctx.scale(microScaleX, microScaleY);
+
+  // Crisp pure-white sticker medallion backdrop
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+
+  // Clipped high-res AI-girl artwork
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 1.2, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (sprite) {
+    const drawSize = r * 2.04;
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  } else {
+    // Graceful colored fallback while sprite streams in
+    const fb = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    fb.addColorStop(0, girl.glowColor);
+    fb.addColorStop(1, girl.accentColor);
+    ctx.fillStyle = fb;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+  }
+
+  // Soft glossy top glass crescent for tactile bubble-badge finish
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.25, -r * 0.45, r * 0.42, r * 0.2, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Signature colored outer rim
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+  if (isNearDanger) {
+    ctx.strokeStyle = '#FB7185';
+    ctx.lineWidth = Math.max(2.4, r * 0.06);
+  } else if (levelIndex === MAX_LEVEL_INDEX) {
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(3.2, r * 0.045);
+  } else if (levelIndex === 0) {
+    ctx.strokeStyle = girl.glowColor;
+    ctx.lineWidth = 2.2;
+  } else {
+    ctx.strokeStyle = girl.accentColor;
+    ctx.lineWidth = Math.max(2, Math.min(3.5, r * 0.055));
+  }
+  ctx.stroke();
+
+  // Worried sweat droplet when threatening the waterline
+  if (isNearDanger) {
+    ctx.fillStyle = '#38BDF8';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.62, -r * 0.62);
+    ctx.quadraticCurveTo(r * 0.78, -r * 0.36, r * 0.62, -r * 0.28);
+    ctx.quadraticCurveTo(r * 0.46, -r * 0.36, r * 0.62, -r * 0.62);
+    ctx.fill();
+  }
+
+  // Orbiting miniature golden stars on Lv.12 Ultimate medallions
+  if (levelIndex === MAX_LEVEL_INDEX) {
+    ctx.rotate(-angle); // Keep sparkles upright
+    for (let i = 0; i < 4; i++) {
+      const a = now * 0.0018 + (Math.PI * 2 * i) / 4;
+      const sx = Math.cos(a) * (r * 0.96);
+      const sy = Math.sin(a) * (r * 0.96);
+      ctx.fillStyle = i % 2 === 0 ? '#FEF08A' : '#7DD3FC';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
+  function PopPopCanvas({ t, lineup, paused, onSnapshot, onGameOver, onToast }, ref) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const tRef = useRef(t);
+    const lineupRef = useRef(lineup);
     const pausedRef = useRef(paused);
     const onSnapshotRef = useRef(onSnapshot);
     const onGameOverRef = useRef(onGameOver);
     const onToastRef = useRef(onToast);
 
     tRef.current = t;
+    lineupRef.current = lineup;
     pausedRef.current = paused;
     onSnapshotRef.current = onSnapshot;
     onGameOverRef.current = onGameOver;
     onToastRef.current = onToast;
 
+    useEffect(() => {
+      preloadLineupSprites(lineup);
+      preloadAll36Sprites();
+    }, [lineup]);
+
     const stateRef = useRef<{
       engine: Matter.Engine | null;
-      creatureMeta: Map<number, CreatureMeta>;
+      tokenMeta: Map<number, TokenMeta>;
       mergingIds: Set<number>;
       pendingMerges: Array<[Matter.Body, Matter.Body]>;
       particles: Particle[];
@@ -169,14 +325,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       bubbles: AmbientBubble[];
       aimX: number;
       targetAimX: number;
-      currentTier: number;
-      nextTier: number;
+      currentLevelIndex: number;
+      nextLevelIndex: number;
       swapPopUntil: number;
       lastDropAt: number;
       dropsCount: number;
       score: number;
-      highestCreature: number;
-      kingCount: number;
+      highestLevel: number;
+      ultimateCount: number;
       merges: number;
       comboCount: number;
       maxCombo: number;
@@ -192,7 +348,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       hasDroppedOnce: boolean;
     }>({
       engine: null,
-      creatureMeta: new Map(),
+      tokenMeta: new Map(),
       mergingIds: new Set(),
       pendingMerges: [],
       particles: [],
@@ -201,14 +357,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       bubbles: createAmbientBubbles(),
       aimX: WORLD_WIDTH / 2,
       targetAimX: WORLD_WIDTH / 2,
-      currentTier: 0,
-      nextTier: 1,
+      currentLevelIndex: 0,
+      nextLevelIndex: 1,
       swapPopUntil: 0,
       lastDropAt: 0,
       dropsCount: 0,
       score: 0,
-      highestCreature: 0,
-      kingCount: 0,
+      highestLevel: 0,
+      ultimateCount: 0,
       merges: 0,
       comboCount: 0,
       maxCombo: 0,
@@ -228,10 +384,10 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       const s = stateRef.current;
       onSnapshotRef.current({
         score: s.score,
-        currentTier: s.currentTier,
-        nextTier: s.nextTier,
-        highestCreature: s.highestCreature,
-        kingCount: s.kingCount,
+        currentLevelIndex: s.currentLevelIndex,
+        nextLevelIndex: s.nextLevelIndex,
+        highestLevel: s.highestLevel,
+        ultimateCount: s.ultimateCount,
         maxCombo: s.maxCombo,
         merges: s.merges,
         tideEnergy: s.tideEnergy,
@@ -243,7 +399,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
 
     const spawnParticles = (x: number, y: number, color: string, count: number, rainbow = false) => {
       const s = stateRef.current;
-      const oceanPalette = ['#38BDF8', '#F6C478', '#34D399', '#A855F7', '#F472B6', '#FACC15'];
+      const palette = ['#38BDF8', '#F6C478', '#C084FC', '#FB7185', '#34D399', '#FACC15'];
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
         const speed = 1.6 + Math.random() * 4.5;
@@ -252,8 +408,8 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 1.15,
-          r: 2.4 + Math.random() * 4.2,
-          color: rainbow ? oceanPalette[i % oceanPalette.length] : color,
+          r: 2.5 + Math.random() * 4.2,
+          color: rainbow ? palette[i % palette.length] : color,
           alpha: 1,
           decay: 0.02 + Math.random() * 0.017
         });
@@ -280,6 +436,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         label: 'wall'
       };
 
+      // Thick 80px anti-tunneling static colliders aligned cleanly to inner glass walls
       const PHYS_WALL = 80;
       const leftWall = Matter.Bodies.rectangle(
         BOX_LEFT - PHYS_WALL / 2,
@@ -310,10 +467,10 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         for (const pair of event.pairs) {
           const { bodyA, bodyB } = pair;
           if (bodyA.isStatic || bodyB.isStatic) continue;
-          const metaA = s.creatureMeta.get(bodyA.id);
-          const metaB = s.creatureMeta.get(bodyB.id);
+          const metaA = s.tokenMeta.get(bodyA.id);
+          const metaB = s.tokenMeta.get(bodyB.id);
           if (!metaA || !metaB) continue;
-          if (metaA.tier !== metaB.tier) continue;
+          if (metaA.levelIndex !== metaB.levelIndex) continue;
           if (s.mergingIds.has(bodyA.id) || s.mergingIds.has(bodyB.id)) continue;
 
           s.mergingIds.add(bodyA.id);
@@ -323,22 +480,22 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       });
 
       s.engine = engine;
-      s.creatureMeta.clear();
+      s.tokenMeta.clear();
       s.mergingIds.clear();
       s.pendingMerges = [];
       s.particles = [];
       s.shockwaves = [];
       s.floatingTexts = [];
-      s.currentTier = 0;
-      s.nextTier = 1;
+      s.currentLevelIndex = 0;
+      s.nextLevelIndex = 1;
       s.aimX = WORLD_WIDTH / 2;
       s.targetAimX = WORLD_WIDTH / 2;
       s.swapPopUntil = 0;
       s.lastDropAt = 0;
       s.dropsCount = 0;
       s.score = 0;
-      s.highestCreature = 0;
-      s.kingCount = 0;
+      s.highestLevel = 0;
+      s.ultimateCount = 0;
       s.merges = 0;
       s.comboCount = 0;
       s.maxCombo = 0;
@@ -356,37 +513,37 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       emitSnapshot();
     };
 
-    const createCreatureBody = (tier: number, x: number, y: number, isMerged = false): Matter.Body => {
-      const def = CREATURES[tier];
-      const clampedX = clampAimX(x, tier);
-      const body = Matter.Bodies.circle(clampedX, y, def.radius, {
+    const createTokenBody = (levelIndex: number, x: number, y: number, isMerged = false): Matter.Body => {
+      const spec = LEVEL_SPECS[levelIndex];
+      const clampedX = clampAimX(x, levelIndex);
+      const body = Matter.Bodies.circle(clampedX, y, spec.radius, {
         restitution: 0.18,
-        friction: 0.25,
-        frictionAir: 0.006,
-        density: 0.0014 + tier * 0.00018,
-        label: `creature-${tier}`
+        friction: 0.26,
+        frictionAir: 0.005,
+        density: 0.0014 + levelIndex * 0.00018,
+        label: `ai-lv-${levelIndex + 1}`
       });
       const now = performance.now();
-      stateRef.current.creatureMeta.set(body.id, {
-        tier,
+      stateRef.current.tokenMeta.set(body.id, {
+        levelIndex,
         bornAt: now,
         popUntil: isMerged ? now + 260 : 0,
         excitedUntil: isMerged ? now + 950 : 0,
-        blinkOffset: Math.random() * 5000
+        phaseOffset: Math.random() * Math.PI * 2
       });
       return body;
     };
 
-    const dropCurrentCreature = () => {
+    const dropCurrentToken = () => {
       const s = stateRef.current;
       if (!s.engine || s.isGameOver || pausedRef.current) return;
       const now = performance.now();
       if (now - s.lastDropAt < DROP_COOLDOWN_MS) return;
 
       soundEngine.playDrop();
-      const tier = s.currentTier;
-      const dropX = clampAimX(s.targetAimX, tier);
-      const body = createCreatureBody(tier, dropX, DROP_Y, false);
+      const lv = s.currentLevelIndex;
+      const dropX = clampAimX(s.targetAimX, lv);
+      const body = createTokenBody(lv, dropX, DROP_Y, false);
       Matter.Body.setVelocity(body, { x: (Math.random() - 0.5) * 0.35, y: 1.9 });
       Matter.World.add(s.engine.world, body);
 
@@ -394,14 +551,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       s.dropsCount += 1;
       s.hasDroppedOnce = true;
       s.canSwap = true;
-      if (tier > s.highestCreature) {
-        s.highestCreature = tier;
+      if (lv > s.highestLevel) {
+        s.highestLevel = lv;
       }
 
-      s.currentTier = s.nextTier;
-      s.nextTier = pickRandomSpawnTier(s.dropsCount);
-      s.targetAimX = clampAimX(s.targetAimX, s.currentTier);
-      s.aimX = clampAimX(s.aimX, s.currentTier);
+      s.currentLevelIndex = s.nextLevelIndex;
+      s.nextLevelIndex = pickRandomSpawnLevel(s.dropsCount);
+      s.targetAimX = clampAimX(s.targetAimX, s.currentLevelIndex);
+      s.aimX = clampAimX(s.aimX, s.currentLevelIndex);
       emitSnapshot();
     };
 
@@ -412,13 +569,13 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       swapNext() {
         const s = stateRef.current;
         if (!s.canSwap || s.isGameOver || pausedRef.current) return false;
-        const temp = s.currentTier;
-        s.currentTier = s.nextTier;
-        s.nextTier = temp;
+        const temp = s.currentLevelIndex;
+        s.currentLevelIndex = s.nextLevelIndex;
+        s.nextLevelIndex = temp;
         s.canSwap = false;
         s.swapPopUntil = performance.now() + 220;
-        s.targetAimX = clampAimX(s.targetAimX, s.currentTier);
-        s.aimX = clampAimX(s.aimX, s.currentTier);
+        s.targetAimX = clampAimX(s.targetAimX, s.currentLevelIndex);
+        s.aimX = clampAimX(s.aimX, s.currentLevelIndex);
         soundEngine.playSwap();
         emitSnapshot();
         return true;
@@ -441,12 +598,11 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           const dx = b.position.x - cx;
           const dy = b.position.y - cy;
           const dist = Math.max(30, Math.hypot(dx, dy));
-          // Tangential vortex swirl + gentle upward buoyancy lift
           const tx = -dy / dist;
           const forceScale = 0.0023 * b.mass;
           Matter.Body.applyForce(b, b.position, {
             x: (tx * 0.95 + (Math.random() - 0.5) * 0.45) * forceScale,
-            y: -(1.4 + Math.random() * 0.65) * forceScale
+            y: -(1.42 + Math.random() * 0.65) * forceScale
           });
         }
         s.shockwaves.push({
@@ -478,20 +634,20 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         let changed = false;
 
         for (const [bodyA, bodyB] of batch) {
-          const metaA = s.creatureMeta.get(bodyA.id);
-          const metaB = s.creatureMeta.get(bodyB.id);
+          const metaA = s.tokenMeta.get(bodyA.id);
+          const metaB = s.tokenMeta.get(bodyB.id);
           s.mergingIds.delete(bodyA.id);
           s.mergingIds.delete(bodyB.id);
           if (!metaA || !metaB) continue;
 
-          const tier = metaA.tier;
+          const lv = metaA.levelIndex;
           const midX = (bodyA.position.x + bodyB.position.x) / 2;
           const midY = (bodyA.position.y + bodyB.position.y) / 2;
 
           Matter.World.remove(s.engine.world, bodyA);
           Matter.World.remove(s.engine.world, bodyB);
-          s.creatureMeta.delete(bodyA.id);
-          s.creatureMeta.delete(bodyB.id);
+          s.tokenMeta.delete(bodyA.id);
+          s.tokenMeta.delete(bodyB.id);
 
           if (now - s.lastMergeAt <= COMBO_WINDOW_MS) {
             s.comboCount += 1;
@@ -503,25 +659,24 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
             s.maxCombo = s.comboCount;
           }
           s.merges += 1;
-          // Charge Tide Surge Energy on every merge!
           s.tideEnergy = Math.min(100, s.tideEnergy + 8 + Math.min(12, s.comboCount * 3));
           changed = true;
 
           const comboMult = 1 + Math.min(4, s.comboCount - 1) * 0.25;
 
-          if (tier >= KING_TIER) {
-            const gained = Math.round(DOUBLE_KING_BONUS * comboMult);
+          if (lv >= MAX_LEVEL_INDEX) {
+            const gained = Math.round(DOUBLE_ULTIMATE_BONUS * comboMult);
             s.score += gained;
-            s.kingCount += 1;
+            s.ultimateCount += 1;
             s.tideEnergy = 100;
             s.shakeAmp = Math.max(s.shakeAmp, 14);
             soundEngine.playKingFanfare();
-            spawnParticles(midX, midY, '#F6C478', 34, true);
+            spawnParticles(midX, midY, '#FACC15', 36, true);
             s.shockwaves.push({
               x: midX,
               y: midY,
               r: 26,
-              maxR: 170,
+              maxR: 175,
               color: '#FACC15',
               alpha: 1
             });
@@ -530,49 +685,50 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
               y: midY,
               vy: -1.3,
               text: `+${gained}`,
-              subtext: '👑 SUPERNOVA!',
+              subtext: '👑 LV.12 POP POP!',
               color: '#FDE047',
               alpha: 1,
               scale: 1.32
             });
-            onToastRef.current(tRef.current.doubleKingToast);
+            onToastRef.current(tRef.current.doubleUltimateToast);
             continue;
           }
 
-          const nextTier = tier + 1;
-          const nextDef = CREATURES[nextTier];
-          const safeY = Math.min(BOX_BOTTOM - nextDef.radius - 2, midY);
-          const mergedBody = createCreatureBody(nextTier, midX, safeY, true);
+          const nextLv = lv + 1;
+          const nextSpec = LEVEL_SPECS[nextLv];
+          const nextGirl = AI_GIRL_MAP[lineupRef.current[nextLv]];
+          const safeY = Math.min(BOX_BOTTOM - nextSpec.radius - 2, midY);
+          const mergedBody = createTokenBody(nextLv, midX, safeY, true);
           Matter.Body.setVelocity(mergedBody, { x: 0, y: -1.15 });
           Matter.World.add(s.engine.world, mergedBody);
 
-          const gained = Math.round(nextDef.score * comboMult);
+          const gained = Math.round(nextSpec.score * comboMult);
           s.score += gained;
-          if (nextTier > s.highestCreature) {
-            s.highestCreature = nextTier;
+          if (nextLv > s.highestLevel) {
+            s.highestLevel = nextLv;
           }
 
-          if (nextTier === KING_TIER) {
-            s.kingCount += 1;
+          if (nextLv === MAX_LEVEL_INDEX) {
+            s.ultimateCount += 1;
             s.tideEnergy = 100;
-            s.shakeAmp = Math.max(s.shakeAmp, 11);
+            s.shakeAmp = Math.max(s.shakeAmp, 12);
             soundEngine.playKingFanfare();
-            spawnParticles(midX, safeY, nextDef.splashColor, 28, true);
-            onToastRef.current(tRef.current.kingToast);
+            spawnParticles(midX, safeY, '#FACC15', 30, true);
+            onToastRef.current(tRef.current.ultimateToast);
           } else {
-            if (nextTier >= 5 || s.comboCount >= 2) {
-              s.shakeAmp = Math.max(s.shakeAmp, Math.min(8, 2.5 + s.comboCount * 1.4));
+            if (nextLv >= 6 || s.comboCount >= 2) {
+              s.shakeAmp = Math.max(s.shakeAmp, Math.min(8, 2.4 + s.comboCount * 1.4));
             }
-            soundEngine.playMerge(nextTier, s.comboCount);
-            spawnParticles(midX, safeY, nextDef.splashColor, 10 + nextTier * 2);
+            soundEngine.playMerge(nextLv, s.comboCount);
+            spawnParticles(midX, safeY, nextGirl.splashColor, 10 + nextLv * 2);
           }
 
           s.shockwaves.push({
             x: midX,
             y: safeY,
-            r: nextDef.radius * 0.5,
-            maxR: nextDef.radius * 1.65,
-            color: nextDef.splashColor,
+            r: nextSpec.radius * 0.5,
+            maxR: nextSpec.radius * 1.65,
+            color: nextGirl.splashColor,
             alpha: 0.85
           });
 
@@ -584,7 +740,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
 
           s.floatingTexts.push({
             x: Math.max(54, Math.min(WORLD_WIDTH - 54, midX)),
-            y: Math.max(96, safeY - nextDef.radius * 0.5),
+            y: Math.max(96, safeY - nextSpec.radius * 0.5),
             vy: -1.15,
             text: `+${gained}`,
             subtext: comboText,
@@ -607,10 +763,10 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         const bodies = Matter.Composite.allBodies(s.engine.world);
         for (const body of bodies) {
           if (body.isStatic) continue;
-          const meta = s.creatureMeta.get(body.id);
+          const meta = s.tokenMeta.get(body.id);
           if (!meta) continue;
           if (now - meta.bornAt < GRACE_MS) continue;
-          const r = CREATURES[meta.tier].radius;
+          const r = LEVEL_SPECS[meta.levelIndex].radius;
           if (body.position.y - r < DANGER_Y) {
             breaching = true;
             break;
@@ -633,10 +789,10 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
             soundEngine.playGameOver();
             const finalSnap: GameSnapshot = {
               score: s.score,
-              currentTier: s.currentTier,
-              nextTier: s.nextTier,
-              highestCreature: s.highestCreature,
-              kingCount: s.kingCount,
+              currentLevelIndex: s.currentLevelIndex,
+              nextLevelIndex: s.nextLevelIndex,
+              highestLevel: s.highestLevel,
+              ultimateCount: s.ultimateCount,
               maxCombo: s.maxCombo,
               merges: s.merges,
               tideEnergy: s.tideEnergy,
@@ -683,20 +839,20 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
 
         ctx.clearRect(-20, -20, WORLD_WIDTH + 40, WORLD_HEIGHT + 40);
 
-        // Deep-sea luminous aquarium gradient
+        // Starry cosmic-ocean glass stage matching FatFish Pop Pop
         const bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-        bgGrad.addColorStop(0, '#0D2144');
-        bgGrad.addColorStop(0.22, '#0A1A36');
-        bgGrad.addColorStop(1, '#061124');
+        bgGrad.addColorStop(0, '#0F1F44');
+        bgGrad.addColorStop(0.24, '#0B1836');
+        bgGrad.addColorStop(1, '#071127');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-        // Soft underwater sunbeam rays from top
+        // Soft glowing stage spotlight beams
         const rayGrad = ctx.createLinearGradient(0, DANGER_Y, 0, BOX_BOTTOM);
-        rayGrad.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
-        rayGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        rayGrad.addColorStop(0, 'rgba(125, 211, 252, 0.1)');
+        rayGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
         ctx.fillStyle = rayGrad;
-        for (const rx of [55, 165, 280]) {
+        for (const rx of [52, 162, 276]) {
           ctx.beginPath();
           ctx.moveTo(rx, DANGER_Y);
           ctx.lineTo(rx + 46, DANGER_Y);
@@ -706,7 +862,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           ctx.fill();
         }
 
-        // Ambient rising micro-bubbles inside aquarium
+        // Ambient floating bubbles
         for (const b of s.bubbles) {
           if (!pausedRef.current) {
             b.y -= b.speed;
@@ -716,14 +872,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
             }
           }
           const bx = b.x + Math.sin(now * 0.002 + b.phase) * b.drift * 8;
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.2)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
           ctx.stroke();
         }
 
-        // Swirling current visual effect when Current Swirl triggers
+        // Swirl vortex overlay
         if (s.swirlVisualUntil > now) {
           const p = (s.swirlVisualUntil - now) / 650;
           ctx.save();
@@ -739,7 +895,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           ctx.restore();
         }
 
-        // Subtle coral reef water line shimmer at danger threshold
+        // Danger threshold tint & dashed line
         if (s.dangerRatio > 0) {
           const pulse = 0.08 + Math.sin(now * 0.015) * 0.06 + s.dangerRatio * 0.22;
           ctx.fillStyle = `rgba(244, 63, 94, ${pulse.toFixed(3)})`;
@@ -752,7 +908,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         ctx.strokeStyle =
           s.dangerRatio > 0
             ? `rgba(251, 113, 133, ${(0.58 + Math.sin(now * 0.02) * 0.35).toFixed(3)})`
-            : 'rgba(125, 211, 252, 0.34)';
+            : 'rgba(147, 197, 253, 0.36)';
         ctx.beginPath();
         ctx.moveTo(BOX_LEFT + 2, DANGER_Y);
         ctx.lineTo(BOX_RIGHT - 2, DANGER_Y);
@@ -767,27 +923,29 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           ctx.fill();
         }
 
-        // Aim beam & hanging creature
+        // Aim guide beam & hanging AI-girl preview
         const readyToDrop = !s.isGameOver && now - s.lastDropAt >= DROP_COOLDOWN_MS;
         s.aimX += (s.targetAimX - s.aimX) * 0.38;
-        const clampedX = clampAimX(s.aimX, s.currentTier);
+        const clampedX = clampAimX(s.aimX, s.currentLevelIndex);
 
         if (!s.isGameOver) {
+          const previewSpec = LEVEL_SPECS[s.currentLevelIndex];
+          const previewId = lineupRef.current[s.currentLevelIndex];
+
           const beamGrad = ctx.createLinearGradient(0, DROP_Y, 0, BOX_BOTTOM);
           beamGrad.addColorStop(0, 'rgba(186, 230, 253, 0.72)');
-          beamGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.25)');
+          beamGrad.addColorStop(0.55, 'rgba(167, 139, 250, 0.24)');
           beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
           ctx.save();
           ctx.strokeStyle = beamGrad;
           ctx.lineWidth = 2.5;
           ctx.setLineDash([5, 6]);
           ctx.beginPath();
-          ctx.moveTo(clampedX, DROP_Y + CREATURES[s.currentTier].radius);
+          ctx.moveTo(clampedX, DROP_Y + previewSpec.radius);
           ctx.lineTo(clampedX, BOX_BOTTOM);
           ctx.stroke();
           ctx.restore();
 
-          const previewDef = CREATURES[s.currentTier];
           const bobY = readyToDrop ? Math.sin(now * 0.005) * 2.2 : 0;
           let previewScale = readyToDrop ? 1 : 0.8;
           if (s.swapPopUntil > now) {
@@ -796,35 +954,40 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           }
           ctx.save();
           ctx.globalAlpha = readyToDrop ? 1 : 0.45;
-          drawCreature(
+          drawAiGirlMedallion(
             ctx,
-            s.currentTier,
+            previewId,
+            s.currentLevelIndex,
             clampedX,
             DROP_Y + bobY,
-            previewDef.radius,
+            previewSpec.radius,
             0,
-            s.isPointerDown ? 'excited' : 'happy',
-            previewScale
+            previewScale,
+            now,
+            0,
+            false,
+            s.isPointerDown
           );
           ctx.restore();
         }
 
         if (!s.hasDroppedOnce && !s.isGameOver) {
           ctx.save();
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
           ctx.font = '700 14px "Nunito", system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(tRef.current.dragHint, WORLD_WIDTH / 2, WORLD_HEIGHT * 0.56);
           ctx.restore();
         }
 
-        // Physical marine creatures
+        // Physical AI-girl tokens
         const bodies = Matter.Composite.allBodies(s.engine.world);
         for (const body of bodies) {
           if (body.isStatic) continue;
-          const meta = s.creatureMeta.get(body.id);
+          const meta = s.tokenMeta.get(body.id);
           if (!meta) continue;
-          const def = CREATURES[meta.tier];
+          const spec = LEVEL_SPECS[meta.levelIndex];
+          const charId = lineupRef.current[meta.levelIndex];
 
           let scale = 1;
           if (meta.popUntil > now) {
@@ -832,28 +995,23 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
             scale = 0.72 + Math.sin(p * Math.PI * 0.75) * 0.36;
           }
 
-          let mood: CreatureMood = 'happy';
           const isNearDanger =
-            now - meta.bornAt >= GRACE_MS && body.position.y - def.radius < DANGER_Y + 12;
-          if (isNearDanger) {
-            mood = 'worried';
-          } else if (meta.excitedUntil > now) {
-            mood = 'excited';
-          } else if (body.velocity.y > 5.2) {
-            mood = 'surprised';
-          } else if ((now + meta.blinkOffset) % 4200 < 150) {
-            mood = 'blink';
-          }
+            now - meta.bornAt >= GRACE_MS && body.position.y - spec.radius < DANGER_Y + 12;
+          const isExcited = meta.excitedUntil > now;
 
-          drawCreature(
+          drawAiGirlMedallion(
             ctx,
-            meta.tier,
+            charId,
+            meta.levelIndex,
             body.position.x,
             body.position.y,
-            def.radius,
+            spec.radius,
             body.angle,
-            mood,
-            scale
+            scale,
+            now,
+            meta.phaseOffset,
+            isNearDanger,
+            isExcited
           );
         }
 
@@ -876,7 +1034,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           ctx.restore();
         }
 
-        // Bioluminescent bubble splash particles
+        // Sparkle burst particles
         for (let i = s.particles.length - 1; i >= 0; i--) {
           const pt = s.particles[i];
           pt.x += pt.vx;
@@ -924,9 +1082,10 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
           ctx.restore();
         }
 
-        // Translucent glowing glass aquarium frame
+        // Luminous glass tank walls
         const glassGrad = ctx.createLinearGradient(0, DANGER_Y, 0, WORLD_HEIGHT);
-        glassGrad.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+        glassGrad.addColorStop(0, 'rgba(125, 211, 252, 0.34)');
+        glassGrad.addColorStop(0.55, 'rgba(167, 139, 250, 0.42)');
         glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.56)');
         ctx.fillStyle = glassGrad;
         ctx.beginPath();
@@ -945,8 +1104,7 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         ctx.roundRect(0, WORLD_HEIGHT - WALL_THICKNESS, WORLD_WIDTH, WALL_THICKNESS, [0, 0, 14, 14]);
         ctx.fill();
 
-        // Crisp luminous inner glass edge
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.strokeStyle = 'rgba(196, 224, 255, 0.58)';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(BOX_LEFT, DANGER_Y - 8);
@@ -998,14 +1156,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
         const s = stateRef.current;
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
           e.preventDefault();
-          s.targetAimX = clampAimX(s.targetAimX - 18, s.currentTier);
+          s.targetAimX = clampAimX(s.targetAimX - 18, s.currentLevelIndex);
         } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
           e.preventDefault();
-          s.targetAimX = clampAimX(s.targetAimX + 18, s.currentTier);
+          s.targetAimX = clampAimX(s.targetAimX + 18, s.currentLevelIndex);
         } else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown') {
           e.preventDefault();
           soundEngine.unlock();
-          dropCurrentCreature();
+          dropCurrentToken();
         }
       };
       window.addEventListener('keydown', handleKeyDown);
@@ -1027,14 +1185,14 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       e.currentTarget.setPointerCapture(e.pointerId);
       const s = stateRef.current;
       s.isPointerDown = true;
-      s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentTier);
+      s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentLevelIndex);
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const s = stateRef.current;
       if (pausedRef.current || s.isGameOver) return;
       if (e.pointerType === 'mouse' || s.isPointerDown) {
-        s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentTier);
+        s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentLevelIndex);
       }
     };
 
@@ -1046,8 +1204,8 @@ export const OceanCanvas = forwardRef<OceanCanvasHandle, OceanCanvasProps>(
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-      s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentTier);
-      dropCurrentCreature();
+      s.targetAimX = clampAimX(mapClientXToWorld(e.clientX), s.currentLevelIndex);
+      dropCurrentToken();
     };
 
     const handlePointerCancel = () => {

@@ -1,0 +1,282 @@
+{
+  "game": "FatFish Pop Pop",
+  "version": "1.0.0",
+  "totalCharacters": 12,
+  "totalLevels": 12,
+  "fullVariantMatrix": 144,
+  "activeAssetsCount": 36,
+  "assetResolutionPolicy": {
+    "lv1": "ai-girls/{id}/lv1.webp",
+    "lv2_to_lv11": "ai-girls/{id}/base.webp",
+    "lv12": "ai-girls/{id}/lv12.webp",
+    "futureExpansion": "Drop lv2.webp..lv11.webp into ai-girls/{id}/ and toggle manifest to unlock all 144 variants"
+  },
+  "levelActionBlueprint": [
+    { "level": 1, "key": "lv1", "status": "generated", "actionTheme": "Initial Baby / Shy Peeking Pose — tiny curled-up mochi paws peeking out with curious sparkling dot eyes, soft blush, and mini floating bubble/zzz" },
+    { "level": 2, "key": "lv2", "status": "uses_base", "actionTheme": "Original Bongo-Mochi Greeting Pose (base)" },
+    { "level": 3, "key": "lv3", "status": "uses_base", "actionTheme": "Winking Cheer Pose (roadmap; currently uses base)" },
+    { "level": 4, "key": "lv4", "status": "uses_base", "actionTheme": "Happy Paw-Tap Dance Pose (roadmap; currently uses base)" },
+    { "level": 5, "key": "lv5", "status": "uses_base", "actionTheme": "Surprised Sparkle Gasp Pose (roadmap; currently uses base)" },
+    { "level": 6, "key": "lv6", "status": "uses_base", "actionTheme": "Smug Double-Peace Pose (roadmap; currently uses base)" },
+    { "level": 7, "key": "lv7", "status": "uses_base", "actionTheme": "Heart-Eyes Fan Pose (roadmap; currently uses base)" },
+    { "level": 8, "key": "lv8", "status": "uses_base", "actionTheme": "Charging Aura Focus Pose (roadmap; currently uses base)" },
+    { "level": 9, "key": "lv9", "status": "uses_base", "actionTheme": "Floating Starlight Levitation Pose (roadmap; currently uses base)" },
+    { "level": 10, "key": "lv10", "status": "uses_base", "actionTheme": "Dazzling Idol Stage Pose (roadmap; currently uses base)" },
+    { "level": 11, "key": "lv11", "status": "uses_base", "actionTheme": "Awakening Sovereign Halo Pose (roadmap; currently uses base)" },
+    { "level": 12, "key": "lv12", "status": "generated", "actionTheme": "Ultimate Max-Level Sovereign Celebration — radiant golden aura, sparkling starry eyes, joyful raised cheering paws, glowing miniature crown/starburst confetti" }
+  ],
+  "characters": [
+    {
+      "id": "ai-01",
+      "sourceFile": "IMG_5684.jpg",
+      "accentColor": "#3B82F6",
+      "glowColor": "#93C5FD",
+      "names": {
+        "zh-CN": "蓝鲸女仆",
+        "zh-TW": "藍鯨女僕",
+        "en": "Whale Maid",
+        "ja": "クジラメイド",
+        "ko": "고래 메이드",
+        "es": "Mucama Ballena"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with crisp dark navy-black outlines, pure white round body, tiny coral cheek blush lines, cute ':3' cat mouth",
+        "hair": "Cobalt-blue to sky-blue gradient long hair with wispy bangs and a big curved blue ahoge on top",
+        "headpiece": "White ruffled maid headband across the crown",
+        "earsAndOrnaments": "Two sky-blue ribbon bows pinned over blue-and-white scalloped whale-fin side ears",
+        "signatureMotif": "Ocean whale maid"
+      }
+    },
+    {
+      "id": "ai-02",
+      "sourceFile": "IMG_5685.jpg",
+      "accentColor": "#F97316",
+      "glowColor": "#FDBA74",
+      "names": {
+        "zh-CN": "橙花小橘",
+        "zh-TW": "橙花小橘",
+        "en": "Amber Daisy",
+        "ja": "オレンジ花娘",
+        "ko": "오렌지 데이지",
+        "es": "Margarita Ámbar"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with crisp dark brown outlines, pure white round body, tiny coral cheek blush lines, cute ':3' mouth",
+        "hair": "Warm pumpkin-orange fluffy medium-long hair with parted bangs and layered side tufts",
+        "headpiece": "None",
+        "earsAndOrnaments": "Vibrant orange daisy/aster flower hairclip with yellow center and trailing charcoal-black ribbon tails on the right side",
+        "signatureMotif": "Warm amber daisy & black ribbon"
+      }
+    },
+    {
+      "id": "ai-03",
+      "sourceFile": "IMG_5686.jpg",
+      "accentColor": "#A78BFA",
+      "glowColor": "#DDD6FE",
+      "names": {
+        "zh-CN": "霜角龙娘",
+        "zh-TW": "霜角龍娘",
+        "en": "Frost Dragon",
+        "ja": "白角ドラゴン",
+        "ko": "서리 용소녀",
+        "es": "Dragona Escarcha"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with soft lavender-gray outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Snow-white hair shading into pale frost-lavender long locks with a small top ahoge",
+        "headpiece": "Twin curved white-and-lavender striped dragon horns",
+        "earsAndOrnaments": "Pointed pale elf/dragon ears with pink inner ear + ornate white Chinese knot tassel hair clip on the left",
+        "signatureMotif": "White horned cloud dragon"
+      }
+    },
+    {
+      "id": "ai-04",
+      "sourceFile": "IMG_5687.jpg",
+      "accentColor": "#C084FC",
+      "glowColor": "#F0ABFC",
+      "names": {
+        "zh-CN": "星辰猫娘",
+        "zh-TW": "星辰貓娘",
+        "en": "Starry Neko",
+        "ja": "スター猫娘",
+        "ko": "별빛 고양이",
+        "es": "Neko Estelar"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with dark violet outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Periwinkle-purple hair smoothly transitioning into pastel pink tips with a curly top ahoge",
+        "headpiece": "Fluffy purple cat ears with soft pink and white inner fur",
+        "earsAndOrnaments": "Iridescent 4-pointed diamond sparkle star hairclip on the left bang",
+        "signatureMotif": "Starlight nebula cat"
+      }
+    },
+    {
+      "id": "ai-05",
+      "sourceFile": "IMG_5688.jpg",
+      "accentColor": "#F59E0B",
+      "glowColor": "#FDE68A",
+      "names": {
+        "zh-CN": "月冠小魔",
+        "zh-TW": "月冠小魔",
+        "en": "Luna Imp",
+        "ja": "ルナ小悪魔",
+        "ko": "루나 꼬마악마",
+        "es": "Diablilla Luna"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with warm dark-brown outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Creamy pastel blonde hair styled in fluffy twin-tails with side bangs",
+        "headpiece": "Tiny antique gold mini crown featuring a crescent moon and small cross ornament on top center",
+        "earsAndOrnaments": "Twin charcoal-black bat-wing ribbon bows tying each twin-tail",
+        "signatureMotif": "Gothic-cute crescent crown princess"
+      }
+    },
+    {
+      "id": "ai-06",
+      "sourceFile": "IMG_5689.jpg",
+      "accentColor": "#64748B",
+      "glowColor": "#CBD5E1",
+      "names": {
+        "zh-CN": "眠猫Z酱",
+        "zh-TW": "眠貓Z醬",
+        "en": "Sleepy Z-Cat",
+        "ja": "ねむ猫Zちゃん",
+        "ko": "졸린 Z냥이",
+        "es": "Gatita Z"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with charcoal outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Deep charcoal slate-black layered hair with soft gray underside",
+        "headpiece": "Black-and-white frilly sleeping eye mask with closed-eyelash embroidery resting on forehead",
+        "earsAndOrnaments": "Black cat ears with jagged white inner fur tufts + square dark 'Z' ribbon hairpin with white & blue tails on the left",
+        "signatureMotif": "Cozy midnight sleep-mask cat"
+      }
+    },
+    {
+      "id": "ai-07",
+      "sourceFile": "IMG_5690.jpg",
+      "accentColor": "#60A5FA",
+      "glowColor": "#BAE6FD",
+      "names": {
+        "zh-CN": "棱镜女仆",
+        "zh-TW": "稜鏡女僕",
+        "en": "Prism Maid",
+        "ja": "プリズムメイド",
+        "ko": "프리즘 메이드",
+        "es": "Mucama Prisma"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with cool slate-lavender outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Silvery snow-white hair fading into soft ice-blue tips with fluffy layered sides",
+        "headpiece": "White ruffled maid headband across top of head",
+        "earsAndOrnaments": "White triangle glass-prism clip emitting a tiny 6-color rainbow beam pinned above a dark navy bow on the right",
+        "signatureMotif": "Rainbow light prism maid"
+      }
+    },
+    {
+      "id": "ai-08",
+      "sourceFile": "IMG_5691.jpg",
+      "accentColor": "#6366F1",
+      "glowColor": "#A5B4FC",
+      "names": {
+        "zh-CN": "紫花贝雷",
+        "zh-TW": "紫花貝雷",
+        "en": "Indigo Bloom",
+        "ja": "すみれベレー",
+        "ko": "인디고 베레",
+        "es": "Boina Índigo"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with deep indigo outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Vivid periwinkle-indigo hair featuring a cute braided side lock on the right tied with a cream band",
+        "headpiece": "Small tilted navy-and-white pillbox beret hat on the left adorned with a white 4-petal flower and hanging periwinkle tassel",
+        "earsAndOrnaments": "Matching small white 4-petal blossom hairpin on the left side bangs",
+        "signatureMotif": "Indigo flower beret & braid"
+      }
+    },
+    {
+      "id": "ai-09",
+      "sourceFile": "IMG_5692.jpg",
+      "accentColor": "#D9A87E",
+      "glowColor": "#FDE68A",
+      "names": {
+        "zh-CN": "无限绒狐",
+        "zh-TW": "無限絨狐",
+        "en": "Infinity Fox",
+        "ja": "ムゲンきつね",
+        "ko": "인피니티 여우",
+        "es": "Zorrita Infinito"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with soft warm-taupe outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Warm creamy ivory-white fluffy hair with tousled side wings",
+        "headpiece": "Tall fluffy cream fox/llama ears with pastel peach inner fur and scalloped fluff edges",
+        "earsAndOrnaments": "Sky-blue infinity symbol (∞) hairpin clipped on the left bangs",
+        "signatureMotif": "Cream fox ears & blue infinity loop"
+      }
+    },
+    {
+      "id": "ai-10",
+      "sourceFile": "IMG_5693.jpg",
+      "accentColor": "#475569",
+      "glowColor": "#94A3B8",
+      "names": {
+        "zh-CN": "墨鲸女仆",
+        "zh-TW": "墨鯨女僕",
+        "en": "Obsidian Maid",
+        "ja": "くろクジラ娘",
+        "ko": "흑고래 메이드",
+        "es": "Mucama Obsidiana"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with deep charcoal outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Charcoal-black to smoky-gray gradient hair with a big curved dark ahoge on top",
+        "headpiece": "White ruffled maid headband across the crown",
+        "earsAndOrnaments": "Twin muted sage-green ribbon bows over dark charcoal whale-fin side ears with pale gray scalloped undersides",
+        "signatureMotif": "Obsidian whale maid with sage bows"
+      }
+    },
+    {
+      "id": "ai-11",
+      "sourceFile": "IMG_5694.jpg",
+      "accentColor": "#22D3EE",
+      "glowColor": "#A5F3FC",
+      "names": {
+        "zh-CN": "青环马尾",
+        "zh-TW": "青環馬尾",
+        "en": "Cyan Loop",
+        "ja": "シアンテール",
+        "ko": "시안 포니테일",
+        "es": "Coleta Cian"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with medium indigo-purple outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Bright lavender-violet hair fading into vibrant electric cyan tips, gathered into a bouncy high side ponytail on the right",
+        "headpiece": "None",
+        "earsAndOrnaments": "Chunky pastel-cyan circular ring hair tie looping around the side ponytail",
+        "signatureMotif": "Violet-to-cyan gradient ponytail & aqua ring"
+      }
+    },
+    {
+      "id": "ai-12",
+      "sourceFile": "IMG_5695.jpg",
+      "accentColor": "#FB7185",
+      "glowColor": "#FBCFE8",
+      "names": {
+        "zh-CN": "蜜桃画师",
+        "zh-TW": "蜜桃畫師",
+        "en": "Peach Beret",
+        "ja": "ピーチベレー",
+        "ko": "피치 베레",
+        "es": "Boina Durazno"
+      },
+      "keyVisualTraits": {
+        "artStyle": "Chibi mochi mascot with warm terracotta-brown outlines, pure white round body, tiny coral blush lines, cute ':3' mouth",
+        "hair": "Warm peach-apricot hair fading softly into rosy pink tips with fluffy side locks",
+        "headpiece": "Creamy off-white artist beret with little top stem tilted on the right side",
+        "earsAndOrnaments": "Twin rosy-pink ribbon bows pinned symmetrically at top-left and right brim of the beret",
+        "signatureMotif": "Peach-pink artist beret with twin pink bows"
+      }
+    }
+  ]
+}

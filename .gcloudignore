@@ -11,6 +11,8 @@ coverage/
 *.d.ts
 *.tsbuildinfo
 /src/
+/public/
+/docs/
 /eslint.config.js
 /tsconfig.json
 /vite.config.ts

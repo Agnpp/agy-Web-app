@@ -35,14 +35,14 @@ app.get('/avatar.jpg', (_req, res) => {
   res.sendFile(path.join(homeDir, 'avatar.jpg'));
 });
 
-// Legacy / convenience redirects to /game
-app.get('/suika', (_req, res) => {
-  res.redirect(301, '/game');
+// Convenience redirects to /pop-pop
+app.get(['/game', '/suika'], (_req, res) => {
+  res.redirect(302, '/pop-pop');
 });
 
-// FatFish Pop mini-game static assets & SPA under /game
+// FatFish Pop Pop mini-game static assets & SPA under /pop-pop
 app.use(
-  '/game',
+  '/pop-pop',
   express.static(distDir, {
     index: 'index.html',
     maxAge: '7d',
@@ -54,16 +54,15 @@ app.use(
   })
 );
 
-app.get(['/game', '/game/{*splat}'], (_req, res) => {
+app.get(['/pop-pop', '/pop-pop/{*splat}'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'));
 });
 
-// Fallback unknown root paths cleanly to homepage
 app.get('/{*splat}', (_req, res) => {
   res.redirect(302, '/');
 });
 
 app.listen(port, host, () => {
-  console.log(`FatFish server listening at http://localhost:${port}`);
+  console.log(`FatFish Pop Pop server listening at http://localhost:${port}`);
 });

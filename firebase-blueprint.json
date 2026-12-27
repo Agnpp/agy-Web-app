@@ -1,8 +1,8 @@
 {
   "entities": {
-    "LeaderboardEntry": {
-      "title": "Leaderboard Entry",
-      "description": "Public best score record for a player on the global FatFish Pop leaderboard (no PII).",
+    "PopPopLeaderboardEntry": {
+      "title": "FatFish Pop Pop Leaderboard Entry",
+      "description": "Public best score record for a player on the global 12-level FatFish Pop Pop leaderboard (no PII).",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -12,7 +12,7 @@
         },
         "displayName": {
           "type": "string",
-          "description": "Public player nickname shown on the leaderboard (no email PII, trimmed, 1-24 chars).",
+          "description": "Public player nickname shown on the leaderboard (no email PII or ASCII control chars, trimmed 1-24 chars).",
           "maxLength": 24
         },
         "bestScore": {
@@ -21,17 +21,23 @@
           "minimum": 0,
           "maximum": 999999
         },
-        "highestCreature": {
+        "highestLevel": {
           "type": "integer",
-          "description": "Highest marine creature tier reached (0=Sea Pearl through 10=FatFish King).",
+          "description": "Highest level index reached (0=Lv.1 through 11=Lv.12 Ultimate).",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 11
         },
-        "kingCount": {
+        "ultimateCount": {
           "type": "integer",
-          "description": "Total Golden FatFish Kings evolved across saved runs (0 unless highestCreature == 10).",
+          "description": "Total Lv.12 Ultimates synthesized across saved runs (0 unless highestLevel == 11).",
           "minimum": 0,
           "maximum": 10000
+        },
+        "bossCharacter": {
+          "type": "string",
+          "description": "AI-girl character ID showcased on the leaderboard (ai-01 through ai-12).",
+          "pattern": "^ai-(0[1-9]|1[0-2])$",
+          "maxLength": 8
         },
         "gamesPlayed": {
           "type": "integer",
@@ -55,16 +61,17 @@
         "ownerId",
         "displayName",
         "bestScore",
-        "highestCreature",
-        "kingCount",
+        "highestLevel",
+        "ultimateCount",
+        "bossCharacter",
         "gamesPlayed",
         "language",
         "updatedAt"
       ]
     },
-    "GameRun": {
-      "title": "Game Run",
-      "description": "Private individual game session record owned by a signed-in player.",
+    "PopPopGameRun": {
+      "title": "FatFish Pop Pop Game Run",
+      "description": "Private individual 12-level game session record owned by a signed-in player.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -78,17 +85,23 @@
           "minimum": 0,
           "maximum": 999999
         },
-        "highestCreature": {
+        "highestLevel": {
           "type": "integer",
-          "description": "Highest marine creature tier reached in this run (0-10).",
+          "description": "Highest level index reached in this run (0-11).",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 11
         },
-        "kingCount": {
+        "ultimateCount": {
           "type": "integer",
-          "description": "Number of Golden FatFish Kings evolved in this run (0 unless highestCreature == 10).",
+          "description": "Number of Lv.12 Ultimates synthesized in this run (0 unless highestLevel == 11).",
           "minimum": 0,
           "maximum": 100
+        },
+        "bossCharacter": {
+          "type": "string",
+          "description": "AI-girl character ID at the player's highest reached level.",
+          "pattern": "^ai-(0[1-9]|1[0-2])$",
+          "maxLength": 8
         },
         "maxCombo": {
           "type": "integer",
@@ -98,7 +111,7 @@
         },
         "merges": {
           "type": "integer",
-          "description": "Total evolutions performed in this run.",
+          "description": "Total merges performed in this run.",
           "minimum": 0,
           "maximum": 5000
         },
@@ -117,8 +130,9 @@
       "required": [
         "ownerId",
         "score",
-        "highestCreature",
-        "kingCount",
+        "highestLevel",
+        "ultimateCount",
+        "bossCharacter",
         "maxCombo",
         "merges",
         "language",
@@ -127,13 +141,13 @@
     }
   },
   "firestore": {
-    "/leaderboard/{userId}": {
-      "schema": "LeaderboardEntry",
-      "description": "Public global leaderboard storing one non-PII high-score profile per authenticated player."
+    "/pop_pop_leaderboard/{userId}": {
+      "schema": "PopPopLeaderboardEntry",
+      "description": "Public global leaderboard for FatFish Pop Pop storing one non-PII high-score profile per authenticated player."
     },
-    "/runs/{runId}": {
-      "schema": "GameRun",
-      "description": "Private per-user match history records readable and writable only by the owner."
+    "/pop_pop_runs/{runId}": {
+      "schema": "PopPopGameRun",
+      "description": "Private per-user match history records for FatFish Pop Pop readable and writable only by the owner."
     }
   }
 }

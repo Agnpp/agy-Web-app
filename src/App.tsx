@@ -3,9 +3,9 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   ArrowLeft,
   ArrowLeftRight,
-  BookOpen,
   Globe,
   RotateCcw,
+  SlidersHorizontal,
   Trophy,
   Volume2,
   VolumeX,
@@ -18,13 +18,20 @@ import {
   type LocaleCode
 } from './i18n/translations';
 import {
-  OceanCanvas,
+  PopPopCanvas,
   type GameSnapshot,
-  type OceanCanvasHandle
-} from './game/OceanCanvas';
-import { CREATURES } from './game/creatures';
+  type PopPopCanvasHandle
+} from './game/PopPopCanvas';
+import {
+  AI_GIRL_MAP,
+  LEVEL_SPECS,
+  loadSavedLineup,
+  saveLineupPreference,
+  type AiGirlId
+} from './game/aiGirls';
 import { soundEngine } from './game/audio';
-import { CreatureIcon } from './components/CreatureIcon';
+import { AiGirlToken } from './components/AiGirlToken';
+import { LineupModal } from './components/LineupModal';
 import { LeaderboardSheet } from './components/LeaderboardSheet';
 import { GameOverModal } from './components/GameOverModal';
 import { EvolutionModal } from './components/EvolutionModal';
@@ -44,10 +51,10 @@ import {
 
 const INITIAL_SNAPSHOT: GameSnapshot = {
   score: 0,
-  currentTier: 0,
-  nextTier: 1,
-  highestCreature: 0,
-  kingCount: 0,
+  currentLevelIndex: 0,
+  nextLevelIndex: 1,
+  highestLevel: 0,
+  ultimateCount: 0,
   maxCombo: 0,
   merges: 0,
   tideEnergy: 100,
@@ -58,12 +65,14 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
 
 export function App() {
   const [locale, setLocale] = useState<LocaleCode>(() => detectInitialLocale());
+  const [lineup, setLineup] = useState<AiGirlId[]>(() => loadSavedLineup());
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [snapshot, setSnapshot] = useState<GameSnapshot>(INITIAL_SNAPSHOT);
   const [sessionBest, setSessionBest] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [lineupOpen, setLineupOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [gameOverSnap, setGameOverSnap] = useState<GameSnapshot | null>(null);
@@ -81,11 +90,12 @@ export function App() {
   const [isNewBest, setIsNewBest] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const canvasRef = useRef<OceanCanvasHandle | null>(null);
+  const canvasRef = useRef<PopPopCanvasHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
 
   const t = TRANSLATIONS[locale];
+  const bossCharId = lineup[11] || 'ai-12';
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -192,8 +202,9 @@ export function App() {
       try {
         const res = await saveGameResult({
           score: snap.score,
-          highestCreature: snap.highestCreature,
-          kingCount: snap.kingCount,
+          highestLevel: snap.highestLevel,
+          ultimateCount: snap.ultimateCount,
+          bossCharacter: lineup[snap.highestLevel] || bossCharId,
           maxCombo: snap.maxCombo,
           merges: snap.merges,
           language: locale
@@ -214,7 +225,7 @@ export function App() {
         setSavingRun(false);
       }
     },
-    [locale, t.errors.authFailed, t.errors.saveFailed]
+    [bossCharId, lineup, locale, t.errors.authFailed, t.errors.saveFailed]
   );
 
   const handleGameOver = useCallback(
@@ -258,6 +269,15 @@ export function App() {
     canvasRef.current?.restart();
   }, []);
 
+  const handleApplyLineup = useCallback(
+    (nextLineup: AiGirlId[]) => {
+      setLineup(nextLineup);
+      saveLineupPreference(nextLineup);
+      showToast(t.lineup.appliedToast);
+    },
+    [showToast, t.lineup.appliedToast]
+  );
+
   const handleSwap = useCallback(() => {
     soundEngine.unlock();
     canvasRef.current?.swapNext();
@@ -275,23 +295,25 @@ export function App() {
   }, [muted]);
 
   const currentLocaleMeta = LOCALES.find((l) => l.code === locale) ?? LOCALES[0];
-  const anyModalOpen = boardOpen || guideOpen || gameOverSnap !== null;
+  const anyModalOpen = lineupOpen || boardOpen || guideOpen || gameOverSnap !== null;
   const swirlReady = snapshot.tideEnergy >= 100 && !snapshot.isGameOver;
+  const nextCharId = lineup[snapshot.nextLevelIndex] || lineup[1];
 
   return (
     <div className="app-shell">
-      {/* Zero-Overlap Responsive Top Bar */}
+      {/* Zero-Overlap Mobile Header */}
       <header className="top-bar">
         <div className="brand-group">
-          <a
-            href="/"
-            className="home-link-btn"
-            aria-label={t.backHome}
-            title={t.backHome}
-          >
-            <ArrowLeft size={16} />
+          <a href="/" className="home-link-btn" aria-label={t.backHome} title={t.backHome}>
+            <ArrowLeft size={15} />
           </a>
-          <CreatureIcon tier={10} size={26} title={t.appTitle} />
+          <AiGirlToken
+            characterId={bossCharId}
+            variant="lv12"
+            size={26}
+            title={AI_GIRL_MAP[bossCharId].names[locale]}
+            highlightGold
+          />
           <div className="brand-text">
             <h1>{t.appTitle}</h1>
           </div>
@@ -306,7 +328,7 @@ export function App() {
               aria-expanded={langMenuOpen}
               aria-label="Language"
             >
-              <Globe size={14} />
+              <Globe size={13} />
               <span>{currentLocaleMeta.shortLabel}</span>
             </button>
             {langMenuOpen && (
@@ -332,22 +354,22 @@ export function App() {
 
           <button
             type="button"
+            className="icon-circle-btn lineup-trigger-btn"
+            onClick={() => setLineupOpen(true)}
+            aria-label={t.lineupBtn}
+            title={t.lineupBtn}
+          >
+            <SlidersHorizontal size={15} />
+          </button>
+
+          <button
+            type="button"
             className="icon-circle-btn trophy-btn"
             onClick={() => setBoardOpen(true)}
             aria-label={t.leaderboard}
             title={t.leaderboard}
           >
-            <Trophy size={16} />
-          </button>
-
-          <button
-            type="button"
-            className="icon-circle-btn"
-            onClick={() => setGuideOpen(true)}
-            aria-label={t.guide}
-            title={t.guide}
-          >
-            <BookOpen size={16} />
+            <Trophy size={15} />
           </button>
 
           <button
@@ -357,7 +379,7 @@ export function App() {
             aria-label={muted ? t.soundOff : t.soundOn}
             title={muted ? t.soundOff : t.soundOn}
           >
-            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
 
           <button
@@ -367,12 +389,12 @@ export function App() {
             aria-label={t.restart}
             title={t.restart}
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
           </button>
         </div>
       </header>
 
-      {/* Score & Next Creature HUD */}
+      {/* Score & Next AI-Girl HUD */}
       <section className="hud-row" aria-label="Game stats">
         <div className="hud-card score-card">
           <span className="hud-label">{t.score}</span>
@@ -392,17 +414,16 @@ export function App() {
           title={t.swap}
         >
           <span className="hud-label">{t.next}</span>
-          <div className="next-creature-bubble">
-            <CreatureIcon
-              tier={snapshot.nextTier}
-              size={32}
-              title={t.creatures[snapshot.nextTier]}
-            />
-          </div>
+          <AiGirlToken
+            characterId={nextCharId}
+            levelIndex={snapshot.nextLevelIndex}
+            size={34}
+            title={AI_GIRL_MAP[nextCharId].names[locale]}
+          />
         </button>
       </section>
 
-      {/* Main Deep-Sea Playfield */}
+      {/* Main 12-Level Playfield */}
       <main className="stage-wrap">
         <div className="canvas-frame">
           {toast && <div className="celebration-toast">{toast}</div>}
@@ -410,9 +431,10 @@ export function App() {
             <div className="danger-pill">{t.dangerWarning}</div>
           )}
 
-          <OceanCanvas
+          <PopPopCanvas
             ref={canvasRef}
             t={t}
+            lineup={lineup}
             paused={anyModalOpen}
             onSnapshot={handleSnapshot}
             onGameOver={handleGameOver}
@@ -421,22 +443,30 @@ export function App() {
         </div>
       </main>
 
-      {/* Bottom Evolution Ladder + Tactical Powers (Swap & Tide Swirl) */}
+      {/* Bottom 12-Level AI-Girl Ladder + Tactical Powers */}
       <footer className="bottom-area">
         <button
           type="button"
-          className="evo-strip"
+          className="evo-strip evo-strip-12"
           onClick={() => setGuideOpen(true)}
           aria-label={t.evolution.title}
         >
-          {CREATURES.map((c) => (
-            <div
-              key={c.key}
-              className={`evo-dot ${c.tier <= snapshot.highestCreature ? 'reached' : ''}`}
-            >
-              <CreatureIcon tier={c.tier} size={20} title={t.creatures[c.tier]} />
-            </div>
-          ))}
+          {LEVEL_SPECS.map((spec) => {
+            const charId = lineup[spec.index];
+            return (
+              <div
+                key={spec.level}
+                className={`evo-dot ${spec.index <= snapshot.highestLevel ? 'reached' : ''}`}
+              >
+                <AiGirlToken
+                  characterId={charId}
+                  levelIndex={spec.index}
+                  size={21}
+                  title={`Lv.${spec.level} ${AI_GIRL_MAP[charId].names[locale]}`}
+                />
+              </div>
+            );
+          })}
         </button>
 
         <div className="power-row">
@@ -473,11 +503,21 @@ export function App() {
         </div>
       </footer>
 
+      <LineupModal
+        open={lineupOpen}
+        t={t}
+        locale={locale}
+        lineup={lineup}
+        onApply={handleApplyLineup}
+        onClose={() => setLineupOpen(false)}
+      />
+
       <LeaderboardSheet
         open={boardOpen}
         t={t}
         locale={locale}
         user={user}
+        bossCharacter={bossCharId}
         globalEntries={globalEntries}
         globalLoading={globalLoading}
         myRuns={myRuns}
@@ -492,6 +532,8 @@ export function App() {
       <GameOverModal
         open={gameOverSnap !== null}
         t={t}
+        locale={locale}
+        lineup={lineup}
         snapshot={gameOverSnap}
         user={user}
         saving={savingRun}
@@ -514,6 +556,9 @@ export function App() {
       <EvolutionModal
         open={guideOpen}
         t={t}
+        locale={locale}
+        lineup={lineup}
+        onOpenLineup={() => setLineupOpen(true)}
         onClose={() => setGuideOpen(false)}
       />
     </div>

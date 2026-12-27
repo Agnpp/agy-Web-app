@@ -7,14 +7,17 @@ import {
   Sparkles,
   Trophy
 } from 'lucide-react';
-import type { GameSnapshot } from '../game/OceanCanvas';
-import type { TranslationPack } from '../i18n/translations';
+import type { GameSnapshot } from '../game/PopPopCanvas';
+import type { LocaleCode, TranslationPack } from '../i18n/translations';
+import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
 import { getStandaloneBrowserUrl } from '../firebase/config';
-import { CreatureIcon } from './CreatureIcon';
+import { AiGirlToken } from './AiGirlToken';
 
 interface GameOverModalProps {
   open: boolean;
   t: TranslationPack;
+  locale: LocaleCode;
+  lineup: readonly AiGirlId[];
   snapshot: GameSnapshot | null;
   user: User | null;
   saving: boolean;
@@ -31,6 +34,8 @@ interface GameOverModalProps {
 export function GameOverModal({
   open,
   t,
+  locale,
+  lineup,
   snapshot,
   user,
   saving,
@@ -44,6 +49,9 @@ export function GameOverModal({
   onOpenLeaderboard
 }: GameOverModalProps) {
   if (!open || !snapshot) return null;
+
+  const topCharId = lineup[snapshot.highestLevel] || lineup[0];
+  const topGirl = AI_GIRL_MAP[topCharId];
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t.gameOver.title}>
@@ -64,14 +72,19 @@ export function GameOverModal({
 
         <div className="gameover-stats-grid">
           <div className="stat-tile">
-            <CreatureIcon tier={snapshot.highestCreature} size={34} />
-            <div className="stat-val">{t.creatures[snapshot.highestCreature]}</div>
-            <div className="stat-lbl">{t.gameOver.highestCreature}</div>
+            <AiGirlToken
+              characterId={topCharId}
+              levelIndex={snapshot.highestLevel}
+              size={36}
+              title={topGirl.names[locale]}
+            />
+            <div className="stat-val">Lv.{snapshot.highestLevel + 1}</div>
+            <div className="stat-lbl">{topGirl.names[locale]}</div>
           </div>
           <div className="stat-tile">
             <div className="stat-emoji">👑</div>
-            <div className="stat-val">{snapshot.kingCount}</div>
-            <div className="stat-lbl">{t.gameOver.kings}</div>
+            <div className="stat-val">{snapshot.ultimateCount}</div>
+            <div className="stat-lbl">{t.gameOver.ultimates}</div>
           </div>
           <div className="stat-tile">
             <div className="stat-emoji">⚡</div>

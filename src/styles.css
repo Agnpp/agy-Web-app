@@ -62,7 +62,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -70,15 +70,15 @@ body,
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
 }
 
 .home-link-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
@@ -104,8 +104,9 @@ body,
 .brand-text h1 {
   margin: 0;
   font-family: 'Fredoka', 'Nunito', sans-serif;
-  font-size: clamp(0.86rem, 3.6vw, 1.08rem);
+  font-size: clamp(0.76rem, 3.3vw, 1.02rem);
   font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.15;
   background: linear-gradient(120deg, #ffffff 15%, #bae6fd 65%, var(--gold) 100%);
   -webkit-background-clip: text;
@@ -119,7 +120,7 @@ body,
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
@@ -130,14 +131,14 @@ body,
   background: var(--surface);
   color: var(--ink);
   border-radius: 999px;
-  height: 30px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -145,11 +146,11 @@ body,
 }
 
 .pill-btn {
-  padding: 0 7px;
+  padding: 0 6px;
 }
 
 .icon-circle-btn {
-  width: 30px;
+  width: 28px;
   padding: 0;
 }
 
@@ -1159,16 +1160,253 @@ body,
   gap: 6px;
 }
 
+/* FatFish Pop Pop AI-Girl Tokens & 12-Level Customizer */
+.ai-token-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--aqua);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ai-token-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lineup-trigger-btn {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(196, 181, 253, 0.48);
+  color: #ddd6fe;
+}
+
+.evo-strip-12 {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  padding: 5px 4px;
+}
+
+.evo-lv1 {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.evo-lv12 {
+  border-color: rgba(250, 204, 21, 0.58);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.lineup-sheet {
+  max-height: 90dvh;
+}
+
+.lineup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.lineup-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lineup-subtitle {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.variant-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.18);
+  border: 1px solid rgba(196, 181, 253, 0.36);
+  color: #e9d5ff;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pose-preview-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pose-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pose-char-name {
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pose-char-trait {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pose-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pose-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  background: rgba(7, 19, 38, 0.55);
+  border: 1px solid rgba(147, 197, 253, 0.14);
+}
+
+.pose-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pose-tag.lv1 {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.pose-tag.base {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.pose-tag.lv12 {
+  background: rgba(250, 204, 21, 0.2);
+  color: #fde047;
+}
+
+.lineup-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lineup-slot {
+  appearance: none;
+  position: relative;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(147, 197, 253, 0.18);
+  border-radius: 14px;
+  padding: 18px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.lineup-slot:active {
+  transform: scale(0.95);
+}
+
+.lineup-slot.slot-lv1 {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.lineup-slot.slot-lv12 {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.lineup-slot.selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.24);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.4);
+  transform: scale(1.03);
+}
+
+.slot-lv-badge {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.slot-lv1 .slot-lv-badge {
+  color: #7dd3fc;
+}
+
+.slot-lv12 .slot-lv-badge {
+  color: #fde047;
+}
+
+.slot-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ink);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineup-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #bae6fd;
+  text-align: center;
+}
+
 @media (max-width: 360px) {
   .hud-value {
     font-size: 1.12rem;
   }
   .icon-circle-btn {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
   .pill-btn {
-    height: 30px;
-    padding: 0 7px;
+    height: 28px;
+    padding: 0 6px;
   }
 }
