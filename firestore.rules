@@ -1,0 +1,219 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /leaderboard/{userId} (doc ID == ownerId == request.auth.uid; public non-PII scoreboard):
+//   fields:
+//     ownerId: string (required, immutable, size 1..128, equals userId)
+//     displayName: string (required, size 1..24, trimmed non-empty, no '@' or control chars)
+//     bestScore: int (required, 0..999999, monotonic non-decreasing on game update)
+//     highestCreature: int (required, 0..10, monotonic non-decreasing on game update)
+//     kingCount: int (required, 0..10000, must be 0 if highestCreature < 10, delta 0..100 on game update)
+//     gamesPlayed: int (required, 1..100000, 1 on create, +1 on game update or unchanged on profile-only update)
+//     language: string (required, enum 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'es')
+//     updatedAt: timestamp (required, must equal request.time)
+// - Collection /runs/{runId} (auto-generated ID; strictly private per-user game history):
+//   fields:
+//     ownerId: string (required, immutable, size 1..128, equals request.auth.uid)
+//     score: int (required, 0..999999)
+//     highestCreature: int (required, 0..10)
+//     kingCount: int (required, 0..100, must be 0 if highestCreature < 10)
+//     maxCombo: int (required, 0..50)
+//     merges: int (required, 0..5000)
+//     language: string (required, enum 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'es')
+//     createdAt: timestamp (required, immutable, must equal request.time on create)
+//
+// Access Matrix:
+// - /leaderboard/{userId}:
+//   get: public (non-PII global scoreboard explicitly requested without login wall)
+//   list: public with bounded query limit 1..50
+//   create: authenticated owner (request.auth.uid == userId && ownerId == userId, gamesPlayed == 1, kingCount <= 100)
+//   update: authenticated owner with two strict branches:
+//     (1) profile-only edit: affectedKeys hasOnly ['displayName', 'language', 'updatedAt']
+//     (2) game completion: ownerId immutable, gamesPlayed increments by +1 (or capped at 100000), monotonic bestScore/highestCreature/kingCount
+//   delete: denied (prevents deleting and recreating entry to bypass monotonic stats)
+// - /runs/{runId}:
+//   get, list: authenticated owner only (resource.data.ownerId == request.auth.uid)
+//   create: authenticated owner only (request.resource.data.ownerId == request.auth.uid)
+//   update: denied (immutable match history records)
+//   delete: authenticated owner only (resource.data.ownerId == request.auth.uid)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es'];
+    }
+
+    function isValidDisplayName(name) {
+      return name is string
+        && name.size() >= 1
+        && name.size() <= 24
+        && name.trim().size() >= 1
+        && name.matches('^[^@\\r\\n\\t]+$');
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'displayName',
+          'bestScore',
+          'highestCreature',
+          'kingCount',
+          'gamesPlayed',
+          'language',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'displayName',
+          'bestScore',
+          'highestCreature',
+          'kingCount',
+          'gamesPlayed',
+          'language',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && isValidDisplayName(data.displayName)
+        && data.bestScore is int
+        && data.bestScore >= 0
+        && data.bestScore <= 999999
+        && data.highestCreature is int
+        && data.highestCreature >= 0
+        && data.highestCreature <= 10
+        && data.kingCount is int
+        && data.kingCount >= 0
+        && data.kingCount <= 10000
+        && (data.kingCount == 0 || data.highestCreature == 10)
+        && data.gamesPlayed is int
+        && data.gamesPlayed >= 1
+        && data.gamesPlayed <= 100000
+        && isValidLanguage(data.language)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGameRun(data) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'score',
+          'highestCreature',
+          'kingCount',
+          'maxCombo',
+          'merges',
+          'language',
+          'createdAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'score',
+          'highestCreature',
+          'kingCount',
+          'maxCombo',
+          'merges',
+          'language',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 999999
+        && data.highestCreature is int
+        && data.highestCreature >= 0
+        && data.highestCreature <= 10
+        && data.kingCount is int
+        && data.kingCount >= 0
+        && data.kingCount <= 100
+        && (data.kingCount == 0 || data.highestCreature == 10)
+        && data.maxCombo is int
+        && data.maxCombo >= 0
+        && data.maxCombo <= 50
+        && data.merges is int
+        && data.merges >= 0
+        && data.merges <= 5000
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isProfileOnlyLeaderboardUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'displayName',
+        'language',
+        'updatedAt'
+      ]);
+    }
+
+    function isGameCompletionLeaderboardUpdate() {
+      return areImmutableFieldsUnchanged(['ownerId'])
+        && request.resource.data.bestScore >= resource.data.bestScore
+        && request.resource.data.highestCreature >= resource.data.highestCreature
+        && request.resource.data.kingCount >= resource.data.kingCount
+        && request.resource.data.kingCount <= resource.data.kingCount + 100
+        && (
+          request.resource.data.gamesPlayed == resource.data.gamesPlayed + 1
+          || (resource.data.gamesPlayed == 100000 && request.resource.data.gamesPlayed == 100000)
+        );
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if true;
+      allow list: if request.query.limit is int
+        && request.query.limit >= 1
+        && request.query.limit <= 50;
+
+      allow create: if isOwner(userId)
+        && isValidLeaderboardEntry(request.resource.data, userId)
+        && request.resource.data.gamesPlayed == 1
+        && request.resource.data.kingCount <= 100;
+
+      allow update: if isOwner(userId)
+        && isValidLeaderboardEntry(request.resource.data, userId)
+        && (isProfileOnlyLeaderboardUpdate() || isGameCompletionLeaderboardUpdate());
+
+      allow delete: if false;
+    }
+
+    match /runs/{runId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidGameRun(request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

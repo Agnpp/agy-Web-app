@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Public best score record for a player on the global FatFish Pop leaderboard (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this leaderboard entry (matches document ID).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public player nickname shown on the leaderboard (no email PII, trimmed, 1-24 chars).",
+          "maxLength": 24
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Player's highest recorded score.",
+          "minimum": 0,
+          "maximum": 999999
+        },
+        "highestCreature": {
+          "type": "integer",
+          "description": "Highest marine creature tier reached (0=Sea Pearl through 10=FatFish King).",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "kingCount": {
+          "type": "integer",
+          "description": "Total Golden FatFish Kings evolved across saved runs (0 unless highestCreature == 10).",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total saved games played by this player.",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "language": {
+          "type": "string",
+          "description": "Player UI locale code (zh-CN, zh-TW, en, ja, ko, es).",
+          "pattern": "^(zh-CN|zh-TW|en|ja|ko|es)$",
+          "maxLength": 10
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "bestScore",
+        "highestCreature",
+        "kingCount",
+        "gamesPlayed",
+        "language",
+        "updatedAt"
+      ]
+    },
+    "GameRun": {
+      "title": "Game Run",
+      "description": "Private individual game session record owned by a signed-in player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this run record.",
+          "maxLength": 128
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final score achieved in this run.",
+          "minimum": 0,
+          "maximum": 999999
+        },
+        "highestCreature": {
+          "type": "integer",
+          "description": "Highest marine creature tier reached in this run (0-10).",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "kingCount": {
+          "type": "integer",
+          "description": "Number of Golden FatFish Kings evolved in this run (0 unless highestCreature == 10).",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest chain merge combo achieved in this run.",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "merges": {
+          "type": "integer",
+          "description": "Total evolutions performed in this run.",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "language": {
+          "type": "string",
+          "description": "UI locale used during this run.",
+          "pattern": "^(zh-CN|zh-TW|en|ja|ko|es)$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the run was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "score",
+        "highestCreature",
+        "kingCount",
+        "maxCombo",
+        "merges",
+        "language",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{userId}": {
+      "schema": "LeaderboardEntry",
+      "description": "Public global leaderboard storing one non-PII high-score profile per authenticated player."
+    },
+    "/runs/{runId}": {
+      "schema": "GameRun",
+      "description": "Private per-user match history records readable and writable only by the owner."
+    }
+  }
+}
