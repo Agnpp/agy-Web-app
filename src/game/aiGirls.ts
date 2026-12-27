@@ -314,18 +314,18 @@ export const AI_GIRL_MAP: Record<AiGirlId, AiGirlDef> = Object.fromEntries(
 export const DEFAULT_LINEUP: readonly AiGirlId[] = AI_GIRLS.map((g) => g.id);
 
 export const LEVEL_SPECS: readonly LevelSpec[] = [
-  { level: 1, index: 0, radius: 16, score: 1, variant: 'lv1', motionStyle: 'shy-bob' },
-  { level: 2, index: 1, radius: 21, score: 3, variant: 'base', motionStyle: 'gentle-sway' },
-  { level: 3, index: 2, radius: 26, score: 6, variant: 'base', motionStyle: 'gentle-sway' },
-  { level: 4, index: 3, radius: 32, score: 10, variant: 'base', motionStyle: 'hop-pulse' },
-  { level: 5, index: 4, radius: 39, score: 15, variant: 'base', motionStyle: 'hop-pulse' },
-  { level: 6, index: 5, radius: 46, score: 21, variant: 'base', motionStyle: 'spark-tilt' },
-  { level: 7, index: 6, radius: 54, score: 28, variant: 'base', motionStyle: 'spark-tilt' },
-  { level: 8, index: 7, radius: 63, score: 36, variant: 'base', motionStyle: 'aura-glow' },
-  { level: 9, index: 8, radius: 72, score: 45, variant: 'base', motionStyle: 'aura-glow' },
-  { level: 10, index: 9, radius: 82, score: 55, variant: 'base', motionStyle: 'aura-glow' },
-  { level: 11, index: 10, radius: 93, score: 75, variant: 'base', motionStyle: 'aura-glow' },
-  { level: 12, index: 11, radius: 106, score: 120, variant: 'lv12', motionStyle: 'sovereign-halo' }
+  { level: 1, index: 0, radius: 14, score: 1, variant: 'lv1', motionStyle: 'shy-bob' },
+  { level: 2, index: 1, radius: 18, score: 3, variant: 'base', motionStyle: 'gentle-sway' },
+  { level: 3, index: 2, radius: 23, score: 6, variant: 'base', motionStyle: 'gentle-sway' },
+  { level: 4, index: 3, radius: 28, score: 10, variant: 'base', motionStyle: 'hop-pulse' },
+  { level: 5, index: 4, radius: 34, score: 15, variant: 'base', motionStyle: 'hop-pulse' },
+  { level: 6, index: 5, radius: 40, score: 21, variant: 'base', motionStyle: 'spark-tilt' },
+  { level: 7, index: 6, radius: 46, score: 28, variant: 'base', motionStyle: 'spark-tilt' },
+  { level: 8, index: 7, radius: 52, score: 36, variant: 'base', motionStyle: 'aura-glow' },
+  { level: 9, index: 8, radius: 58, score: 45, variant: 'base', motionStyle: 'aura-glow' },
+  { level: 10, index: 9, radius: 64, score: 55, variant: 'base', motionStyle: 'aura-glow' },
+  { level: 11, index: 10, radius: 71, score: 75, variant: 'base', motionStyle: 'aura-glow' },
+  { level: 12, index: 11, radius: 79, score: 120, variant: 'lv12', motionStyle: 'sovereign-halo' }
 ] as const;
 
 export const MAX_SPAWN_LEVEL_INDEX = 4; // Lv.1..Lv.5 spawnable

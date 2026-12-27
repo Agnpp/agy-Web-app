@@ -340,6 +340,7 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
       tideEnergy: number;
       canSwap: boolean;
       swirlVisualUntil: number;
+      swirlGraceUntil: number;
       shakeAmp: number;
       dangerStartAt: number | null;
       dangerRatio: number;
@@ -372,6 +373,7 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
       tideEnergy: 100,
       canSwap: true,
       swirlVisualUntil: 0,
+      swirlGraceUntil: 0,
       shakeAmp: 0,
       dangerStartAt: null,
       dangerRatio: 0,
@@ -503,6 +505,7 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
       s.tideEnergy = 100;
       s.canSwap = true;
       s.swirlVisualUntil = 0;
+      s.swirlGraceUntil = 0;
       s.shakeAmp = 0;
       s.dangerStartAt = null;
       s.dangerRatio = 0;
@@ -585,34 +588,88 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
         if (!s.engine || s.tideEnergy < 100 || s.isGameOver || pausedRef.current) {
           return false;
         }
+        const dynamicBodies = Matter.Composite.allBodies(s.engine.world).filter((b) => !b.isStatic);
+        if (dynamicBodies.length === 0) {
+          return false;
+        }
+
+        const now = performance.now();
         s.tideEnergy = 0;
-        s.shakeAmp = 10;
-        s.swirlVisualUntil = performance.now() + 650;
+        s.shakeAmp = 12;
+        s.swirlVisualUntil = now + 820;
+        s.swirlGraceUntil = now + 1800;
+        s.dangerStartAt = null;
+        s.dangerRatio = 0;
         soundEngine.playSwirl();
 
         const cx = WORLD_WIDTH / 2;
         const cy = (DANGER_Y + BOX_BOTTOM) / 2;
-        const bodies = Matter.Composite.allBodies(s.engine.world);
-        for (const b of bodies) {
-          if (b.isStatic) continue;
+        const tankSpan = Math.max(1, BOX_BOTTOM - DANGER_Y);
+        const swirlDir = Math.random() < 0.5 ? 1 : -1;
+
+        for (const b of dynamicBodies) {
+          const meta = s.tokenMeta.get(b.id);
           const dx = b.position.x - cx;
           const dy = b.position.y - cy;
-          const dist = Math.max(30, Math.hypot(dx, dy));
-          const tx = -dy / dist;
-          const forceScale = 0.0023 * b.mass;
-          Matter.Body.applyForce(b, b.position, {
-            x: (tx * 0.95 + (Math.random() - 0.5) * 0.45) * forceScale,
-            y: -(1.42 + Math.random() * 0.65) * forceScale
-          });
+          const dist = Math.max(24, Math.hypot(dx, dy));
+          const tx = (-dy / dist) * swirlDir;
+
+          // Depth ratio: 1 near floor (strong high toss ~110-145px), 0 near danger line (gentle controlled shuffle)
+          const depthRatio = Math.max(0, Math.min(1, (b.position.y - DANGER_Y) / tankSpan));
+          const baseLift = 4.6 + depthRatio * 6.8 + Math.random() * 1.8;
+
+          let vx = tx * 5.2 + (Math.random() - 0.5) * 4.4;
+          let vy = -baseLift;
+
+          // Subtle magnetic stir: gently nudge nearby identical AI-girls toward each other so stuck pairs can merge
+          if (meta) {
+            meta.excitedUntil = now + 900;
+            const radius = LEVEL_SPECS[meta.levelIndex].radius;
+            let nearestPartner: Matter.Body | null = null;
+            let nearestDist = radius * 4.8;
+            for (const other of dynamicBodies) {
+              if (other.id === b.id) continue;
+              const otherMeta = s.tokenMeta.get(other.id);
+              if (!otherMeta || otherMeta.levelIndex !== meta.levelIndex) continue;
+              const d = Math.hypot(other.position.x - b.position.x, other.position.y - b.position.y);
+              if (d < nearestDist) {
+                nearestDist = d;
+                nearestPartner = other;
+              }
+            }
+            if (nearestPartner && nearestDist > 1) {
+              const pull = 2.4;
+              vx += ((nearestPartner.position.x - b.position.x) / nearestDist) * pull;
+              vy += ((nearestPartner.position.y - b.position.y) / nearestDist) * (pull * 0.45);
+            }
+          }
+
+          vx = Math.max(-10, Math.min(10, vx));
+          vy = Math.max(-13.2, Math.min(-3.6, vy));
+
+          Matter.Body.setVelocity(b, { x: vx, y: vy });
+          Matter.Body.setAngularVelocity(b, swirlDir * (0.08 + Math.random() * 0.16));
         }
-        s.shockwaves.push({
-          x: cx,
-          y: cy,
-          r: 22,
-          maxR: 185,
-          color: '#38BDF8',
-          alpha: 0.9
-        });
+
+        spawnParticles(cx, cy + 40, '#38BDF8', 24, true);
+        s.shockwaves.push(
+          {
+            x: cx,
+            y: cy + 30,
+            r: 18,
+            maxR: 195,
+            color: '#38BDF8',
+            alpha: 0.95
+          },
+          {
+            x: cx,
+            y: cy + 30,
+            r: 8,
+            maxR: 135,
+            color: '#F6C478',
+            alpha: 0.85
+          }
+        );
         emitSnapshot();
         return true;
       }
@@ -759,6 +816,15 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
         const s = stateRef.current;
         if (!s.engine || s.isGameOver) return;
 
+        if (now < s.swirlGraceUntil) {
+          if (s.dangerStartAt !== null || s.dangerRatio !== 0) {
+            s.dangerStartAt = null;
+            s.dangerRatio = 0;
+            emitSnapshot();
+          }
+          return;
+        }
+
         let breaching = false;
         const bodies = Matter.Composite.allBodies(s.engine.world);
         for (const body of bodies) {
@@ -881,15 +947,18 @@ export const PopPopCanvas = forwardRef<PopPopCanvasHandle, PopPopCanvasProps>(
 
         // Swirl vortex overlay
         if (s.swirlVisualUntil > now) {
-          const p = (s.swirlVisualUntil - now) / 650;
+          const p = Math.max(0, Math.min(1, (s.swirlVisualUntil - now) / 820));
           ctx.save();
-          ctx.translate(WORLD_WIDTH / 2, (DANGER_Y + BOX_BOTTOM) / 2);
-          ctx.rotate((1 - p) * Math.PI * 3);
-          ctx.strokeStyle = `rgba(56, 189, 248, ${(p * 0.45).toFixed(3)})`;
-          ctx.lineWidth = 3;
+          ctx.translate(WORLD_WIDTH / 2, (DANGER_Y + BOX_BOTTOM) / 2 + 24);
+          ctx.rotate((1 - p) * Math.PI * 3.5);
+          ctx.lineWidth = 3.5;
           for (let ring = 0; ring < 3; ring++) {
+            ctx.strokeStyle =
+              ring === 1
+                ? `rgba(246, 196, 120, ${(p * 0.62).toFixed(3)})`
+                : `rgba(56, 189, 248, ${(p * 0.62).toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(0, 0, 45 + ring * 45, 0, Math.PI * 1.2);
+            ctx.arc(0, 0, 42 + ring * 44, ring * 0.9, ring * 0.9 + Math.PI * 1.35);
             ctx.stroke();
           }
           ctx.restore();

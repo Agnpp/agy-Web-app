@@ -7,20 +7,20 @@
 const SAMPLE_RATE = 44100;
 const KEEP_ALIVE_RATE = 22050;
 
-// Brighter C5-based pentatonic scale so every pop cuts cleanly through small phone speakers
+// Warm, mellow C4-to-C6 pentatonic scale (rounded bubble-marimba tone, zero harsh high treble)
 const PENTATONIC_HZ = [
-  392.0,   // G4
-  440.0,   // A4
-  523.25,  // C5
-  587.33,  // D5
-  659.25,  // E5
-  783.99,  // G5
-  880.0,   // A5
-  1046.5,  // C6
-  1174.66, // D6
-  1318.51, // E6
-  1567.98, // G6
-  1760.0   // A6
+  261.63, // C4
+  293.66, // D4
+  329.63, // E4
+  392.0,  // G4
+  440.0,  // A4
+  523.25, // C5
+  587.33, // D5
+  659.25, // E5
+  783.99, // G5
+  880.0,  // A5
+  987.77, // B5
+  1046.5  // C6 (warm ceiling)
 ];
 
 type SoundKey =
@@ -78,122 +78,125 @@ function synthSilentKeepAliveSamples(): Float32Array {
 }
 
 function synthDropSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.13);
+  const len = Math.floor(SAMPLE_RATE * 0.11);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
     const progress = i / len;
-    const freq = 340 + Math.sin(progress * Math.PI) * 280 + progress * 160;
+    // Soft underwater bubble bloop sweep (warm & rounded, no harsh upper harmonics)
+    const freq = 250 + Math.sin(progress * Math.PI) * 230 + progress * 120;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const attack = Math.min(1, t / 0.008);
-    const decay = Math.exp(-t * 22);
-    const body = Math.sin(phase) * 0.72 + Math.sin(phase * 2) * 0.24 + Math.sin(phase * 3) * 0.08;
-    out[i] = body * attack * decay * 0.82;
+    const env = Math.sin(Math.min(1, progress / 0.14) * Math.PI * 0.5) * Math.exp(-t * 24);
+    out[i] = (Math.sin(phase) * 0.78 + Math.sin(phase * 2) * 0.14) * env * 0.68;
   }
   return out;
 }
 
 function synthSwapSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.12);
+  const len = Math.floor(SAMPLE_RATE * 0.1);
   const out = new Float32Array(len);
   let phase = 0;
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    const freq = t < 0.048 ? 587.33 : 880.0;
+    const freq = t < 0.045 ? 440.0 : 587.33;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
-    const localT = t < 0.048 ? t : t - 0.048;
-    const env = Math.min(1, localT / 0.005) * Math.exp(-localT * 28);
-    out[i] = (Math.sin(phase) * 0.75 + Math.sin(phase * 2) * 0.25) * env * 0.72;
+    const localT = t < 0.045 ? t : t - 0.045;
+    const env = Math.min(1, localT / 0.008) * Math.exp(-localT * 30);
+    out[i] = (Math.sin(phase) * 0.85 + Math.sin(phase * 2) * 0.12) * env * 0.58;
   }
   return out;
 }
 
 function synthMergeSamples(noteIndex: number): Float32Array {
-  const baseFreq = PENTATONIC_HZ[Math.max(0, Math.min(PENTATONIC_HZ.length - 1, noteIndex))];
-  const len = Math.floor(SAMPLE_RATE * 0.3);
+  const idx = Math.max(0, Math.min(PENTATONIC_HZ.length - 1, noteIndex));
+  const baseFreq = PENTATONIC_HZ[idx];
+  const len = Math.floor(SAMPLE_RATE * 0.28);
   const out = new Float32Array(len);
   let phase1 = 0;
   let phase2 = 0;
   let popPhase = 0;
 
+  // Taper overtones gently on higher notes so combos sound cozy & bubbly, never sharp
+  const harmonicScale = Math.max(0.35, 1 - idx * 0.055);
+
   for (let i = 0; i < len; i++) {
     const t = i / SAMPLE_RATE;
-    const pitchLift = 1 - 0.1 * Math.exp(-t * 60);
+    // Gentle round upward bubble-pop pitch bend
+    const pitchLift = 1 - 0.1 * Math.exp(-t * 50);
     const f1 = baseFreq * pitchLift;
     phase1 += (Math.PI * 2 * f1) / SAMPLE_RATE;
     phase2 += (Math.PI * 2 * f1 * 2) / SAMPLE_RATE;
     popPhase += (Math.PI * 2 * (f1 * 1.5)) / SAMPLE_RATE;
 
-    const attack = Math.min(1, t / 0.006);
-    const decay = Math.exp(-t * 10.5);
-    const overtoneDecay = Math.exp(-t * 20);
-    const popEnv = Math.exp(-t * 44);
+    const attack = Math.min(1, t / 0.01);
+    const decay = Math.exp(-t * 11.5);
+    const overtoneDecay = Math.exp(-t * 25);
+    const popEnv = Math.exp(-t * 48);
 
     const sample =
-      Math.sin(phase1) * 0.62 * decay +
-      Math.sin(phase2) * 0.28 * overtoneDecay +
-      Math.sin(popPhase) * 0.26 * popEnv;
-    out[i] = Math.max(-0.96, Math.min(0.96, sample * attack * 0.9));
+      Math.sin(phase1) * 0.72 * decay +
+      Math.sin(phase2) * 0.16 * harmonicScale * overtoneDecay +
+      Math.sin(popPhase) * 0.14 * harmonicScale * popEnv;
+    out[i] = Math.max(-0.92, Math.min(0.92, sample * attack * 0.8));
   }
   return out;
 }
 
 function synthKingFanfareSamples(): Float32Array {
-  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
-  const len = Math.floor(SAMPLE_RATE * 0.85);
+  // Warm major chord arpeggio (C5 -> C6) without shrill high frequencies
+  const notes = [392.0, 493.88, 587.33, 783.99, 1046.5];
+  const len = Math.floor(SAMPLE_RATE * 0.78);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
-    const startSample = Math.floor(idx * 0.068 * SAMPLE_RATE);
+    const startSample = Math.floor(idx * 0.072 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.008);
-      const env = Math.exp(-localT * 5.8) * attack;
+      const attack = Math.min(1, localT / 0.012);
+      const env = Math.exp(-localT * 6.2) * attack;
       const val =
-        (Math.sin(Math.PI * 2 * freq * localT) * 0.56 +
-          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.26) *
+        (Math.sin(Math.PI * 2 * freq * localT) * 0.68 +
+          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.14) *
         env *
-        0.38;
-      out[i] = Math.max(-0.96, Math.min(0.96, out[i] + val));
+        0.34;
+      out[i] = Math.max(-0.92, Math.min(0.92, out[i] + val));
     }
   });
   return out;
 }
 
 function synthSwirlSamples(): Float32Array {
-  const len = Math.floor(SAMPLE_RATE * 0.4);
+  const len = Math.floor(SAMPLE_RATE * 0.42);
   const out = new Float32Array(len);
   let phase = 0;
   let shimmer = 0;
   for (let i = 0; i < len; i++) {
     const p = i / len;
-    const freq = 320 + Math.sin(p * Math.PI * 3) * 160 + p * 460;
+    const freq = 200 + Math.sin(p * Math.PI * 2.5) * 115 + p * 290;
     phase += (Math.PI * 2 * freq) / SAMPLE_RATE;
     shimmer += (Math.PI * 2 * (freq * 1.5)) / SAMPLE_RATE;
-    const env = Math.sin(p * Math.PI) * 0.72;
-    out[i] = (Math.sin(phase) * 0.65 + Math.sin(shimmer) * 0.35) * env;
+    const env = Math.sin(p * Math.PI) * 0.62;
+    out[i] = (Math.sin(phase) * 0.72 + Math.sin(shimmer) * 0.24) * env;
   }
   return out;
 }
 
 function synthGameOverSamples(): Float32Array {
-  const notes = [523.25, 440.0, 392.0, 329.63];
-  const len = Math.floor(SAMPLE_RATE * 0.72);
+  const notes = [440.0, 392.0, 329.63, 261.63];
+  const len = Math.floor(SAMPLE_RATE * 0.68);
   const out = new Float32Array(len);
 
   notes.forEach((freq, idx) => {
     const startSample = Math.floor(idx * 0.115 * SAMPLE_RATE);
     for (let i = startSample; i < len; i++) {
       const localT = (i - startSample) / SAMPLE_RATE;
-      const attack = Math.min(1, localT / 0.01);
-      const env = Math.exp(-localT * 7.5) * attack;
-      const val =
-        (Math.sin(Math.PI * 2 * freq * localT) * 0.7 +
-          Math.sin(Math.PI * 2 * freq * 2 * localT) * 0.18) *
-        env *
-        0.4;
-      out[i] = Math.max(-0.96, Math.min(0.96, out[i] + val));
+      const attack = Math.min(1, localT / 0.014);
+      const env = Math.exp(-localT * 8.0) * attack;
+      out[i] = Math.max(
+        -0.92,
+        Math.min(0.92, out[i] + Math.sin(Math.PI * 2 * freq * localT) * env * 0.36)
+      );
     }
   });
   return out;
@@ -326,10 +329,16 @@ class MobileSoundEngine {
         }
       };
 
+      const lowpass = activeCtx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 2600;
+      lowpass.Q.value = 0.7;
+
       const compressor = activeCtx.createDynamicsCompressor();
       const gain = activeCtx.createGain();
-      gain.gain.value = 1.0;
-      gain.connect(compressor);
+      gain.gain.value = 0.92;
+      gain.connect(lowpass);
+      lowpass.connect(compressor);
       compressor.connect(activeCtx.destination);
       this.masterGain = gain;
 
