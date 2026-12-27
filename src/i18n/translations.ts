@@ -33,8 +33,6 @@ export interface TranslationPack {
   leaderboard: string;
   soundOn: string;
   soundOff: string;
-  signIn: string;
-  signOut: string;
   dragHint: string;
   dangerWarning: string;
   ultimateToast: string;
@@ -64,14 +62,12 @@ export interface TranslationPack {
     maxCombo: string;
     merges: string;
     savedCloud: string;
+    savedLocal: string;
     savingCloud: string;
     yourRank: string;
-    signInToSave: string;
-    signInBenefit: string;
+    nicknamePrompt: string;
     playAgain: string;
     viewLeaderboard: string;
-    openInBrowser: string;
-    popupBlockedHint: string;
   };
   board: {
     title: string;
@@ -80,13 +76,13 @@ export interface TranslationPack {
     loading: string;
     emptyGlobal: string;
     emptyHistory: string;
-    signInHistoryHint: string;
     you: string;
     editNickname: string;
     nicknamePlaceholder: string;
     save: string;
     cancel: string;
     saved: string;
+    refresh: string;
     gamesUnit: string;
     comboLabel: string;
     mergesLabel: string;
@@ -104,7 +100,6 @@ export interface TranslationPack {
     pointsSuffix: string;
   };
   errors: {
-    authFailed: string;
     saveFailed: string;
     nicknameInvalid: string;
   };
@@ -128,8 +123,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: '排行榜',
     soundOn: '开启音效',
     soundOff: '静音',
-    signIn: 'Google 登录',
-    signOut: '退出',
     dragHint: '左右拖动瞄准，松手投入 AI 娘',
     dangerWarning: '快要溢出警戒线啦！',
     ultimateToast: '👑 Lv.12 终极觉醒诞生！+120',
@@ -158,30 +151,28 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 觉醒',
       maxCombo: '最高连击',
       merges: '合成次数',
-      savedCloud: '成绩已同步到 Pop Pop 全球榜',
-      savingCloud: '正在保存成绩...',
+      savedCloud: '已自动记入排行榜',
+      savedLocal: '已保存到本地记录',
+      savingCloud: '正在记录成绩...',
       yourRank: '全球排名',
-      signInToSave: '使用 Google 登录并上传成绩',
-      signInBenefit: '登录后永久记录最佳分数、战绩与你的招牌 Lv.12 终极 AI 娘！',
+      nicknamePrompt: '榜单显示昵称（免登录随时可改）',
       playAgain: '再来一局',
-      viewLeaderboard: '全球榜',
-      openInBrowser: '在浏览器中打开以登录',
-      popupBlockedHint: '若登录弹窗被拦截，请点击下方链接在新标签页打开登录。'
+      viewLeaderboard: '排行榜'
     },
     board: {
-      title: 'Pop Pop 全球榜',
+      title: 'Pop Pop 排行榜',
       globalTab: '全球 Top 50',
       myHistoryTab: '我的战绩',
       loading: '正在加载榜单...',
       emptyGlobal: '暂时还没有上榜玩家，快来抢占榜首！',
-      emptyHistory: '还没有已保存的对局记录，玩完一局即可自动记录！',
-      signInHistoryHint: '使用 Google 登录后即可查看你的个人历史战绩。',
+      emptyHistory: '还没有对局记录，玩完一局就会自动保存在这里！',
       you: '我',
       editNickname: '改昵称',
-      nicknamePlaceholder: '输入 1-24 字公开昵称',
+      nicknamePlaceholder: '输入你的昵称（1-24字）',
       save: '保存',
       cancel: '取消',
-      saved: '已更新',
+      saved: '已改名',
+      refresh: '刷新',
       gamesUnit: '局',
       comboLabel: '连击',
       mergesLabel: '合成',
@@ -192,15 +183,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: '每位 AI 娘在 Lv.1、Lv.2–11、Lv.12 都有专属外观与动态效果！',
       tip1: '单指按住屏幕左右滑动瞄准，松手投入合成槽中。',
       tip2: '点顶部「阵容」按钮，可把任意喜欢的 AI 娘设为 Lv.1 萌芽或 Lv.12 终极 Boss！',
-      tip3: '每次投放前可用「换位」微调顺序，合成充能满 100% 释放「Pop 旋涡」触发连消。',
+      tip3: '每次投放前可用「换位」微调顺序，合成充能满 100% 释放「Pop 旋涡」卷飞重排触发连消。',
       tip4: '两位 Lv.12 终极 AI 娘相遇将触发 +360 超级爆发！',
       customizeBtn: '去调整 12 级阵容',
       gotIt: '继续游玩',
       pointsSuffix: '分'
     },
     errors: {
-      authFailed: '登录未完成，请重试。',
-      saveFailed: '成绩保存失败，请稍后重试。',
+      saveFailed: '同步失败，请稍后重试。',
       nicknameInvalid: '请输入 1 到 24 个字符的有效昵称。'
     }
   },
@@ -221,8 +211,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: '排行榜',
     soundOn: '開啟音效',
     soundOff: '靜音',
-    signIn: 'Google 登入',
-    signOut: '登出',
     dragHint: '左右拖曳瞄準，放開投入 AI 娘',
     dangerWarning: '快要滿出警戒線啦！',
     ultimateToast: '👑 Lv.12 終極覺醒誕生！+120',
@@ -251,30 +239,28 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 覺醒',
       maxCombo: '最高連擊',
       merges: '合成次數',
-      savedCloud: '成績已同步至 Pop Pop 全球榜',
-      savingCloud: '正在儲存成績...',
+      savedCloud: '已自動記入排行榜',
+      savedLocal: '已儲存至本地紀錄',
+      savingCloud: '正在記錄成績...',
       yourRank: '全球排名',
-      signInToSave: '使用 Google 登入並上傳成績',
-      signInBenefit: '登入後永久保存最佳分數與對局歷史，展示你的招牌 Lv.12 AI 娘！',
+      nicknamePrompt: '榜單顯示暱稱（免登入隨時可改）',
       playAgain: '再玩一局',
-      viewLeaderboard: '全球榜',
-      openInBrowser: '在瀏覽器中開啟以登入',
-      popupBlockedHint: '若登入視窗被封鎖，請點擊下方連結於新分頁登入。'
+      viewLeaderboard: '排行榜'
     },
     board: {
-      title: 'Pop Pop 全球榜',
+      title: 'Pop Pop 排行榜',
       globalTab: '全球 Top 50',
       myHistoryTab: '我的戰績',
       loading: '載入榜單中...',
       emptyGlobal: '目前還沒有上榜玩家，快來搶下第一名！',
-      emptyHistory: '還沒有已儲存的對局紀錄，完成一局即可自動保存！',
-      signInHistoryHint: '使用 Google 登入即可查看個人歷史戰績。',
+      emptyHistory: '還沒有對局紀錄，完成一局就會自動保存在這裡！',
       you: '我',
       editNickname: '改暱稱',
-      nicknamePlaceholder: '輸入 1-24 字公開暱稱',
+      nicknamePlaceholder: '輸入你的暱稱（1-24字）',
       save: '儲存',
       cancel: '取消',
-      saved: '已更新',
+      saved: '已改名',
+      refresh: '重新整理',
       gamesUnit: '局',
       comboLabel: '連擊',
       mergesLabel: '合成',
@@ -285,15 +271,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: '每位 AI 娘在 Lv.1、Lv.2–11、Lv.12 都有專屬外觀與動態效果！',
       tip1: '單指按住螢幕左右滑動瞄準，放手投入合成槽中。',
       tip2: '點頂部「陣容」按鈕，自由安排喜愛的 AI 娘擔任 Lv.1 或 Lv.12 終極 Boss！',
-      tip3: '每次投放前可用「換位」調整順序，充能滿 100% 釋放「Pop 旋渦」觸發連消。',
+      tip3: '每次投放前可用「換位」調整順序，充能滿 100% 釋放「Pop 旋渦」捲飛重排觸發連消。',
       tip4: '兩位 Lv.12 終極 AI 娘相遇將觸發 +360 超級爆發！',
       customizeBtn: '調整 12 級陣容',
       gotIt: '繼續遊玩',
       pointsSuffix: '分'
     },
     errors: {
-      authFailed: '登入未完成，請再試一次。',
-      saveFailed: '成績儲存失敗，請稍後再試。',
+      saveFailed: '同步失敗，請稍後再試。',
       nicknameInvalid: '請輸入 1 到 24 個字元的有效暱稱。'
     }
   },
@@ -314,8 +299,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: 'Ranks',
     soundOn: 'Sound On',
     soundOff: 'Muted',
-    signIn: 'Sign in',
-    signOut: 'Sign out',
     dragHint: 'Drag to aim, release to drop',
     dangerWarning: 'Watch the top line!',
     ultimateToast: '👑 LV.12 ULTIMATE AWAKENED! +120',
@@ -323,7 +306,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     comboPraise: ['Pop!', 'Sweet!', 'Hyper!', 'LEGENDARY!'],
     lineup: {
       title: 'Custom 12-Level Lineup',
-      subtitle: 'Assign any of the 12 AI-Girls to Lv.1–Lv.12! Lv.1 unlocks her baby pose and Lv.12 unlocks her radiant ultimate form.',
+      subtitle: 'Assign any of the 12 AI-Girls to Lv.1–Lv.12! Lv.1 unlocks her cloud-peek pose and Lv.12 unlocks her starry-crown form.',
       variantBadge: '36 / 144 Pose Variants Live',
       lv1Pose: 'Lv.1 Initial',
       midPose: 'Lv.2–11 Original',
@@ -344,15 +327,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 Bosses',
       maxCombo: 'Max Combo',
       merges: 'Merges',
-      savedCloud: 'Saved to Pop Pop Leaderboard',
+      savedCloud: 'Saved to Leaderboard',
+      savedLocal: 'Saved Locally',
       savingCloud: 'Saving your score...',
-      yourRank: 'Global Rank',
-      signInToSave: 'Sign in with Google to Save Score',
-      signInBenefit: 'Save your best score, match history, and showcase your favorite Lv.12 AI-Girl!',
+      yourRank: 'Rank',
+      nicknamePrompt: 'Your display name (no login needed)',
       playAgain: 'Play Again',
-      viewLeaderboard: 'Leaderboard',
-      openInBrowser: 'Open in Browser to Sign In',
-      popupBlockedHint: 'If the sign-in popup was blocked, open in a standalone browser tab.'
+      viewLeaderboard: 'Leaderboard'
     },
     board: {
       title: 'Pop Pop Leaderboard',
@@ -360,14 +341,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       myHistoryTab: 'My History',
       loading: 'Loading rankings...',
       emptyGlobal: 'No scores yet — claim the #1 spot!',
-      emptyHistory: 'No saved runs yet. Finish a game to record your score!',
-      signInHistoryHint: 'Sign in with Google to view your personal match history.',
+      emptyHistory: 'No runs yet. Finish a game and it will be recorded automatically!',
       you: 'You',
-      editNickname: 'Edit Name',
-      nicknamePlaceholder: 'Public nickname (1-24 chars)',
+      editNickname: 'Rename',
+      nicknamePlaceholder: 'Your nickname (1-24 chars)',
       save: 'Save',
       cancel: 'Cancel',
-      saved: 'Updated',
+      saved: 'Saved',
+      refresh: 'Refresh',
       gamesUnit: 'runs',
       comboLabel: 'Combo',
       mergesLabel: 'Merges',
@@ -378,15 +359,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: 'Every AI-Girl has custom Lv.1 baby & Lv.12 ultimate art plus her original sticker form!',
       tip1: 'Slide one finger to aim and release to drop into the arena.',
       tip2: 'Open Lineup to place any AI-Girl in any Lv.1–Lv.12 slot—poses switch automatically!',
-      tip3: 'Use Swap before dropping and trigger Pop Swirl at 100% energy for huge chains.',
+      tip3: 'Use Swap before dropping and trigger Pop Swirl at 100% energy to toss & reshuffle the pile.',
       tip4: 'Merge two Lv.12 Ultimates for a +360 Pop Pop Supernova blast!',
       customizeBtn: 'Customize 12-Level Lineup',
       gotIt: 'Back to Game',
       pointsSuffix: 'pts'
     },
     errors: {
-      authFailed: 'Sign-in was cancelled or failed. Please try again.',
-      saveFailed: 'Could not save score. Please try again.',
+      saveFailed: 'Could not sync right now. Please try again.',
       nicknameInvalid: 'Please enter a nickname between 1 and 24 characters.'
     }
   },
@@ -407,8 +387,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: 'ランキング',
     soundOn: '音あり',
     soundOff: 'ミュート',
-    signIn: 'Googleログイン',
-    signOut: 'ログアウト',
     dragHint: '左右にスライドして狙い、離して落とす',
     dangerWarning: 'ライン注意！',
     ultimateToast: '👑 Lv.12 究極覚醒！+120',
@@ -416,7 +394,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     comboPraise: ['コンボ！', 'かわいい！', 'フィーバー！', '伝説級連鎖！'],
     lineup: {
       title: '12段階 AI娘カスタム編成',
-      subtitle: '12人のAI娘をLv.1〜Lv.12のどこにでも配置可能！Lv.1で初期モーション、Lv.12で究極覚醒イラストに変化します。',
+      subtitle: '12人のAI娘をLv.1〜Lv.12のどこにでも配置可能！Lv.1で初期ポーズ、Lv.12で究極覚醒イラストに変化します。',
       variantBadge: '36 / 144 バリアント収録',
       lv1Pose: 'Lv.1 初期ポーズ',
       midPose: 'Lv.2–11 原画',
@@ -437,30 +415,28 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 覚醒',
       maxCombo: '最大コンボ',
       merges: '合体回数',
-      savedCloud: 'Pop Pop世界ランキングに保存しました',
-      savingCloud: 'スコアを保存中...',
-      yourRank: '世界順位',
-      signInToSave: 'Googleログインしてスコア保存',
-      signInBenefit: 'ハイスコアと推しのLv.12 AI娘を世界ランキングに記録しよう！',
+      savedCloud: 'ランキングに自動記録しました',
+      savedLocal: 'ローカルに保存しました',
+      savingCloud: 'スコアを記録中...',
+      yourRank: '順位',
+      nicknamePrompt: 'ランキング表示名（ログイン不要・変更可）',
       playAgain: 'もう一度遊ぶ',
-      viewLeaderboard: 'ランキング',
-      openInBrowser: 'ブラウザで開いてログイン',
-      popupBlockedHint: 'ポップアップがブロックされた場合は、ブラウザで開いてログインしてください。'
+      viewLeaderboard: 'ランキング'
     },
     board: {
-      title: 'Pop Pop 世界ランキング',
+      title: 'Pop Pop ランキング',
       globalTab: '世界トップ50',
       myHistoryTab: 'マイ履歴',
       loading: '読み込み中...',
       emptyGlobal: 'まだ記録がありません。最初の1位を目指そう！',
-      emptyHistory: 'まだ保存された記録がありません。',
-      signInHistoryHint: 'Googleでログインすると自分のプレイ履歴を確認できます。',
+      emptyHistory: 'まだプレイ履歴がありません。1プレイ後に自動記録されます！',
       you: 'あなた',
       editNickname: '名前変更',
-      nicknamePlaceholder: '公開ニックネーム (1〜24文字)',
+      nicknamePlaceholder: 'ニックネーム (1〜24文字)',
       save: '保存',
       cancel: 'キャンセル',
       saved: '更新完了',
+      refresh: '更新',
       gamesUnit: '回',
       comboLabel: 'コンボ',
       mergesLabel: '合体',
@@ -471,15 +447,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: '各AI娘にLv.1初期・Lv.2〜11原画・Lv.12究極の専用ビジュアルを用意！',
       tip1: '指1本で左右にスライドして狙い、離して落とします。',
       tip2: '「編成」から好きなAI娘をLv.1やLv.12ボスに自由設定できます！',
-      tip3: '「入替」と100%で発動できる「Pop渦」で大連鎖を狙おう。',
+      tip3: '「入替」と100%で発動できる「Pop渦」で大きくシャッフル＆大連鎖を狙おう。',
       tip4: 'Lv.12同士を合体させると+360点のスーパー爆発！',
       customizeBtn: '12段階編成を変更',
       gotIt: 'ゲームに戻る',
       pointsSuffix: '点'
     },
     errors: {
-      authFailed: 'ログインできませんでした。もう一度お試しください。',
-      saveFailed: 'スコアの保存に失敗しました。',
+      saveFailed: '同期できませんでした。もう一度お試しください。',
       nicknameInvalid: '1〜24文字のニックネームを入力してください。'
     }
   },
@@ -500,8 +475,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: '랭킹',
     soundOn: '소리 켜짐',
     soundOff: '음소거',
-    signIn: 'Google 로그인',
-    signOut: '로그아웃',
     dragHint: '좌우로 드래그해 조준하고 손을 떼세요',
     dangerWarning: '경계선 주의!',
     ultimateToast: '👑 Lv.12 궁극 각성 탄생! +120',
@@ -530,30 +503,28 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 각성',
       maxCombo: '최대 콤보',
       merges: '합체 횟수',
-      savedCloud: 'Pop Pop 글로벌 랭킹에 저장됨',
-      savingCloud: '점수 저장 중...',
-      yourRank: '글로벌 순위',
-      signInToSave: 'Google 로그인하고 점수 저장',
-      signInBenefit: '로그인하여 최고 기록과 최애 Lv.12 AI소녀를 글로벌 랭킹에 등록하세요!',
+      savedCloud: '랭킹에 자동 기록됨',
+      savedLocal: '로컬에 저장됨',
+      savingCloud: '점수 기록 중...',
+      yourRank: '순위',
+      nicknamePrompt: '랭킹 표시 닉네임 (로그인 불필요)',
       playAgain: '다시 플레이',
-      viewLeaderboard: '랭킹 보기',
-      openInBrowser: '브라우저에서 열어 로그인',
-      popupBlockedHint: '팝업이 차단된 경우 새 브라우저 탭에서 열어 로그인하세요.'
+      viewLeaderboard: '랭킹 보기'
     },
     board: {
-      title: 'Pop Pop 글로벌 랭킹',
+      title: 'Pop Pop 랭킹',
       globalTab: '글로벌 Top 50',
       myHistoryTab: '내 기록',
       loading: '랭킹 불러오는 중...',
       emptyGlobal: '아직 등록된 기록이 없어요. 첫 1위의 주인공이 되어보세요!',
-      emptyHistory: '저장된 플레이 기록이 아직 없습니다.',
-      signInHistoryHint: 'Google로 로그인하면 내 플레이 기록을 확인할 수 있습니다.',
+      emptyHistory: '아직 기록이 없어요. 한 판 플레이하면 자동 저장됩니다!',
       you: '나',
       editNickname: '닉네임 변경',
-      nicknamePlaceholder: '공개 닉네임 (1~24자)',
+      nicknamePlaceholder: '닉네임 입력 (1~24자)',
       save: '저장',
       cancel: '취소',
       saved: '저장됨',
+      refresh: '새로고침',
       gamesUnit: '판',
       comboLabel: '콤보',
       mergesLabel: '합체',
@@ -564,15 +535,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: '모든 AI소녀는 Lv.1 초기·원화·Lv.12 궁극 각성 전용 비주얼을 가지고 있어요!',
       tip1: '한 손가락으로 좌우 드래그해 조준하고 손을 떼면 떨어집니다.',
       tip2: '라인업 편집에서 원하는 AI소녀를 Lv.1이나 Lv.12 최종 보스로 자유롭게 설정하세요!',
-      tip3: '「교체」와 100% 충전되는 「Pop회오리」로 연쇄 콤보를 노려보세요.',
+      tip3: '「교체」와 100% 충전되는 「Pop회오리」로 뒤섞어 연쇄 콤보를 노려보세요.',
       tip4: 'Lv.12 궁극 AI소녀 둘이 만나면 +360 슈퍼 폭발이 일어납니다!',
       customizeBtn: '12단계 라인업 설정',
       gotIt: '게임 계속하기',
       pointsSuffix: '점'
     },
     errors: {
-      authFailed: '로그인이 완료되지 않았습니다. 다시 시도해 주세요.',
-      saveFailed: '점수 저장에 실패했습니다.',
+      saveFailed: '동기화에 실패했습니다. 다시 시도해 주세요.',
       nicknameInvalid: '1~24자의 닉네임을 입력해 주세요.'
     }
   },
@@ -593,8 +563,6 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
     leaderboard: 'Ranking',
     soundOn: 'Sonido',
     soundOff: 'Silencio',
-    signIn: 'Entrar',
-    signOut: 'Salir',
     dragHint: 'Desliza para apuntar y suelta para lanzar',
     dangerWarning: '¡Cuidado con la línea!',
     ultimateToast: '👑 ¡LV.12 DESPERTAR FINAL! +120',
@@ -623,15 +591,13 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       ultimates: 'Lv.12 Final',
       maxCombo: 'Combo máx.',
       merges: 'Fusiones',
-      savedCloud: 'Guardado en el Ranking Pop Pop',
+      savedCloud: 'Guardado en el Ranking',
+      savedLocal: 'Guardado localmente',
       savingCloud: 'Guardando puntuación...',
-      yourRank: 'Posición global',
-      signInToSave: 'Inicia sesión con Google para guardar',
-      signInBenefit: 'Guarda tu récord, tu historial y presume tu AI-Girl Lv.12 favorita.',
+      yourRank: 'Posición',
+      nicknamePrompt: 'Tu apodo (sin registro, cámbialo cuando quieras)',
       playAgain: 'Jugar otra vez',
-      viewLeaderboard: 'Ranking',
-      openInBrowser: 'Abrir en navegador para iniciar sesión',
-      popupBlockedHint: 'Si la ventana fue bloqueada, abre el juego en una pestaña nueva.'
+      viewLeaderboard: 'Ranking'
     },
     board: {
       title: 'Ranking Pop Pop',
@@ -639,14 +605,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       myHistoryTab: 'Mi Historial',
       loading: 'Cargando ranking...',
       emptyGlobal: 'Aún no hay puntuaciones. ¡Sé el número 1!',
-      emptyHistory: 'Todavía no tienes partidas guardadas.',
-      signInHistoryHint: 'Inicia sesión con Google para ver tu historial personal.',
+      emptyHistory: 'Todavía no tienes partidas. ¡Juega una y se guardará automáticamente!',
       you: 'Tú',
       editNickname: 'Cambiar apodo',
-      nicknamePlaceholder: 'Apodo público (1-24 caracteres)',
+      nicknamePlaceholder: 'Tu apodo (1-24 caracteres)',
       save: 'Guardar',
       cancel: 'Cancelar',
-      saved: 'Actualizado',
+      saved: 'Guardado',
+      refresh: 'Actualizar',
       gamesUnit: 'partidas',
       comboLabel: 'Combo',
       mergesLabel: 'Fusiones',
@@ -657,15 +623,14 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationPack> = {
       subtitle: '¡Cada AI-Girl tiene pose inicial Lv.1, arte original y forma definitiva Lv.12!',
       tip1: 'Desliza con un dedo para apuntar y suelta para lanzar.',
       tip2: 'Abre Equipo para colocar a cualquier AI-Girl en cualquier nivel del 1 al 12.',
-      tip3: 'Usa Cambiar antes de soltar y activa Pop Giro al 100% para grandes combos.',
+      tip3: 'Usa Cambiar antes de soltar y activa Pop Giro al 100% para mezclar y encadenar combos.',
       tip4: '¡Junta dos Lv.12 para desatar una explosión de +360 puntos!',
       customizeBtn: 'Personalizar 12 niveles',
       gotIt: 'Volver al juego',
       pointsSuffix: 'pts'
     },
     errors: {
-      authFailed: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
-      saveFailed: 'No se pudo guardar la puntuación.',
+      saveFailed: 'No se pudo sincronizar ahora. Inténtalo de nuevo.',
       nicknameInvalid: 'Escribe un apodo válido de 1 a 24 caracteres.'
     }
   }

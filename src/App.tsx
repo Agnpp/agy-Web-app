@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -36,18 +35,16 @@ import { LeaderboardSheet } from './components/LeaderboardSheet';
 import { GameOverModal } from './components/GameOverModal';
 import { EvolutionModal } from './components/EvolutionModal';
 import {
-  auth,
-  isEmbeddedFrame,
-  signInWithGoogle,
-  signOutPlayer
-} from './firebase/config';
-import {
+  fetchGlobalLeaderboard,
+  fetchMyProfile,
+  loadLocalBest,
+  loadLocalNickname,
+  loadLocalRuns,
   saveGameResult,
-  subscribeGlobalLeaderboard,
-  subscribeMyRuns,
+  updatePlayerNickname,
   type GameRunRecord,
   type LeaderboardEntry
-} from './firebase/leaderboard';
+} from './api/scores';
 
 const INITIAL_SNAPSHOT: GameSnapshot = {
   score: 0,
@@ -69,7 +66,8 @@ export function App() {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [snapshot, setSnapshot] = useState<GameSnapshot>(INITIAL_SNAPSHOT);
-  const [sessionBest, setSessionBest] = useState(0);
+  const [bestScore, setBestScore] = useState<number>(() => loadLocalBest());
+  const [displayName, setDisplayName] = useState<string>(() => loadLocalNickname() || 'PopPlayer');
   const [toast, setToast] = useState<string | null>(null);
 
   const [lineupOpen, setLineupOpen] = useState(false);
@@ -77,16 +75,15 @@ export function App() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [gameOverSnap, setGameOverSnap] = useState<GameSnapshot | null>(null);
 
-  const [user, setUser] = useState<User | null>(null);
   const [globalEntries, setGlobalEntries] = useState<LeaderboardEntry[]>([]);
+  const [myGlobalRank, setMyGlobalRank] = useState<number | null>(null);
   const [globalLoading, setGlobalLoading] = useState(true);
-  const [myRuns, setMyRuns] = useState<GameRunRecord[]>([]);
+  const [myRuns, setMyRuns] = useState<GameRunRecord[]>(() => loadLocalRuns());
   const [myRunsLoading, setMyRunsLoading] = useState(false);
-  const [needsExternalBrowser, setNeedsExternalBrowser] = useState(() => isEmbeddedFrame());
-  const [authError, setAuthError] = useState<string | null>(null);
 
   const [savingRun, setSavingRun] = useState(false);
   const [savedRun, setSavedRun] = useState(false);
+  const [syncedCloud, setSyncedCloud] = useState(false);
   const [isNewBest, setIsNewBest] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -118,66 +115,34 @@ export function App() {
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [langMenuOpen]);
 
-  useEffect(() => {
+  const refreshScores = useCallback(async () => {
     setGlobalLoading(true);
-    const unsub = subscribeGlobalLeaderboard(
-      (entries) => {
-        setGlobalEntries(entries);
-        setGlobalLoading(false);
-      },
-      () => {
-        setGlobalLoading(false);
-      }
-    );
-    return () => unsub();
+    setMyRunsLoading(true);
+    const [boardRes, profileRes] = await Promise.allSettled([
+      fetchGlobalLeaderboard(),
+      fetchMyProfile()
+    ]);
+
+    if (boardRes.status === 'fulfilled') {
+      setGlobalEntries(boardRes.value.entries);
+      setMyGlobalRank(boardRes.value.myRank);
+    }
+    setGlobalLoading(false);
+
+    if (profileRes.status === 'fulfilled') {
+      const p = profileRes.value;
+      setDisplayName(p.displayName);
+      setBestScore((prev) => Math.max(prev, p.bestScore));
+      setMyRuns(p.runs);
+    }
+    setMyRunsLoading(false);
   }, []);
 
   useEffect(() => {
-    let unsubRuns: (() => void) | null = null;
+    void refreshScores();
+  }, [refreshScores]);
 
-    const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      unsubRuns?.();
-      unsubRuns = null;
-
-      if (!currentUser) {
-        setMyRuns([]);
-        setMyRunsLoading(false);
-        return;
-      }
-
-      setMyRunsLoading(true);
-      unsubRuns = subscribeMyRuns(
-        currentUser.uid,
-        (runs) => {
-          setMyRuns(runs);
-          setMyRunsLoading(false);
-        },
-        () => {
-          setMyRunsLoading(false);
-        }
-      );
-    });
-
-    return () => {
-      unsubRuns?.();
-      unsubAuth();
-    };
-  }, []);
-
-  const cloudBestScore = useMemo(() => {
-    if (!user) return 0;
-    const entry = globalEntries.find((e) => e.ownerId === user.uid);
-    return entry?.bestScore ?? 0;
-  }, [globalEntries, user]);
-
-  const myGlobalRank = useMemo(() => {
-    if (!user) return null;
-    const idx = globalEntries.findIndex((e) => e.ownerId === user.uid);
-    return idx >= 0 ? idx + 1 : null;
-  }, [globalEntries, user]);
-
-  const displayedBest = Math.max(sessionBest, cloudBestScore, snapshot.score);
+  const displayedBest = Math.max(bestScore, snapshot.score);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -192,7 +157,7 @@ export function App() {
 
   const handleSnapshot = useCallback((next: GameSnapshot) => {
     setSnapshot(next);
-    setSessionBest((prev) => (next.score > prev ? next.score : prev));
+    setBestScore((prev) => (next.score > prev ? next.score : prev));
   }, []);
 
   const persistRun = useCallback(
@@ -207,17 +172,22 @@ export function App() {
           bossCharacter: lineup[snap.highestLevel] || bossCharId,
           maxCombo: snap.maxCombo,
           merges: snap.merges,
-          language: locale
+          language: locale,
+          displayName
         });
-        if (res.saved) {
-          setSavedRun(true);
-          setIsNewBest(res.isNewBest);
-          setNeedsExternalBrowser(false);
-        } else if (res.authPrompt) {
-          if (res.authPrompt.needsExternalBrowser) {
-            setNeedsExternalBrowser(true);
+        setSavedRun(res.saved);
+        setSyncedCloud(res.syncedCloud);
+        setIsNewBest(res.isNewBest);
+        if (res.displayName) {
+          setDisplayName(res.displayName);
+        }
+        setMyRuns((prev) => [res.run, ...prev.filter((r) => r.id !== res.run.id)].slice(0, 50));
+        if (res.syncedCloud) {
+          const board = await fetchGlobalLeaderboard().catch(() => null);
+          if (board) {
+            setGlobalEntries(board.entries);
+            setMyGlobalRank(board.myRank);
           }
-          setSaveError(t.errors.authFailed);
         }
       } catch {
         setSaveError(t.errors.saveFailed);
@@ -225,44 +195,52 @@ export function App() {
         setSavingRun(false);
       }
     },
-    [bossCharId, lineup, locale, t.errors.authFailed, t.errors.saveFailed]
+    [bossCharId, displayName, lineup, locale, t.errors.saveFailed]
   );
 
   const handleGameOver = useCallback(
     (finalSnap: GameSnapshot) => {
       setGameOverSnap(finalSnap);
       setSavedRun(false);
+      setSyncedCloud(false);
       setSaveError(null);
       setIsNewBest(finalSnap.score > 0 && finalSnap.score >= displayedBest);
 
-      if (auth.currentUser && finalSnap.score > 0) {
+      if (finalSnap.score > 0 || finalSnap.merges > 0) {
         void persistRun(finalSnap);
       }
     },
     [displayedBest, persistRun]
   );
 
-  const handleManualSignIn = useCallback(async () => {
-    setAuthError(null);
-    const res = await signInWithGoogle();
-    if (!res.user) {
-      if (res.needsExternalBrowser) {
-        setNeedsExternalBrowser(true);
+  const handleRename = useCallback(
+    async (nextName: string): Promise<boolean> => {
+      const res = await updatePlayerNickname(nextName, locale, bossCharId);
+      if (!res.ok) return false;
+      setDisplayName(res.displayName);
+      setGlobalEntries((prev) =>
+        prev.map((e) => (e.isMe ? { ...e, displayName: res.displayName } : e))
+      );
+      const board = await fetchGlobalLeaderboard().catch(() => null);
+      if (board) {
+        setGlobalEntries(board.entries);
+        setMyGlobalRank(board.myRank);
       }
-      setAuthError(t.errors.authFailed);
-    } else {
-      setNeedsExternalBrowser(false);
-    }
-  }, [t.errors.authFailed]);
+      return true;
+    },
+    [bossCharId, locale]
+  );
 
-  const handleSignOut = useCallback(async () => {
-    await signOutPlayer();
-  }, []);
+  const handleOpenLeaderboard = useCallback(() => {
+    setBoardOpen(true);
+    void refreshScores();
+  }, [refreshScores]);
 
   const handleRestart = useCallback(() => {
     soundEngine.unlock();
     setGameOverSnap(null);
     setSavedRun(false);
+    setSyncedCloud(false);
     setSaveError(null);
     setIsNewBest(false);
     setToast(null);
@@ -365,7 +343,7 @@ export function App() {
           <button
             type="button"
             className="icon-circle-btn trophy-btn"
-            onClick={() => setBoardOpen(true)}
+            onClick={handleOpenLeaderboard}
             aria-label={t.leaderboard}
             title={t.leaderboard}
           >
@@ -516,16 +494,14 @@ export function App() {
         open={boardOpen}
         t={t}
         locale={locale}
-        user={user}
-        bossCharacter={bossCharId}
+        displayName={displayName}
+        myRank={myGlobalRank}
         globalEntries={globalEntries}
         globalLoading={globalLoading}
         myRuns={myRuns}
         myRunsLoading={myRunsLoading}
-        needsExternalBrowser={needsExternalBrowser}
-        authError={authError}
-        onSignIn={handleManualSignIn}
-        onSignOut={handleSignOut}
+        onRename={handleRename}
+        onRefresh={refreshScores}
         onClose={() => setBoardOpen(false)}
       />
 
@@ -535,22 +511,16 @@ export function App() {
         locale={locale}
         lineup={lineup}
         snapshot={gameOverSnap}
-        user={user}
+        displayName={displayName}
         saving={savingRun}
         saved={savedRun}
+        syncedCloud={syncedCloud}
         isNewBest={isNewBest}
         globalRank={myGlobalRank}
         saveError={saveError}
-        needsExternalBrowser={needsExternalBrowser}
-        onSaveWithGoogle={async () => {
-          if (gameOverSnap) {
-            await persistRun(gameOverSnap);
-          }
-        }}
+        onRename={handleRename}
         onPlayAgain={handleRestart}
-        onOpenLeaderboard={() => {
-          setBoardOpen(true);
-        }}
+        onOpenLeaderboard={handleOpenLeaderboard}
       />
 
       <EvolutionModal

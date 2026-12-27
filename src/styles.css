@@ -1397,6 +1397,65 @@ body,
   text-align: center;
 }
 
+.sheet-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@keyframes spin360 {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spin360 0.7s linear infinite;
+}
+
+.gameover-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.gameover-name-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.gameover-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gameover-name-row input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: rgba(7, 19, 38, 0.72);
+  color: var(--ink);
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.gameover-name-row input:focus {
+  border-color: var(--aqua);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.24);
+}
+
 @media (max-width: 360px) {
   .hud-value {
     font-size: 1.12rem;

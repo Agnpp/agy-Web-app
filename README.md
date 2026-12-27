@@ -17,7 +17,7 @@ Improved game branch (`feat/fatfish-pop-pop`) built on top of the FatFish portal
 - **6 Languages + Resilient Mobile Audio + Cloud Leaderboard**:
   - `简体中文`, `繁體中文`, `English`, `日本語`, `한국어`, `Español` with browser auto-detection.
   - Synchronous 44.1kHz Web Audio + iOS silent-switch keep-alive + background-return AudioContext self-healing.
-  - Dedicated Firestore `pop_pop_leaderboard` & `pop_pop_runs` collections showcasing each player's chosen Lv.12 AI-girl boss.
+  - Zero-login IP-keyed global Top 50 leaderboard & personal match history (`/api/leaderboard`, `/api/me`, `/api/runs`, `/api/profile`) backed by Firestore REST API via Cloud Run ADC, with free custom nicknames and instant `localStorage` caching.
 
 ## Local Development
 

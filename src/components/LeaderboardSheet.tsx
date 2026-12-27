@@ -1,17 +1,11 @@
 import { useState } from 'react';
-import type { User } from 'firebase/auth';
-import { Crown, Edit3, ExternalLink, History, LogIn, LogOut, Trophy, X } from 'lucide-react';
+import { Crown, Edit3, History, RefreshCw, Trophy, X } from 'lucide-react';
 import {
   LOCALES,
   type LocaleCode,
   type TranslationPack
 } from '../i18n/translations';
-import {
-  updatePlayerNickname,
-  type GameRunRecord,
-  type LeaderboardEntry
-} from '../firebase/leaderboard';
-import { getStandaloneBrowserUrl } from '../firebase/config';
+import type { GameRunRecord, LeaderboardEntry } from '../api/scores';
 import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
 import { AiGirlToken } from './AiGirlToken';
 
@@ -19,16 +13,14 @@ interface LeaderboardSheetProps {
   open: boolean;
   t: TranslationPack;
   locale: LocaleCode;
-  user: User | null;
-  bossCharacter: AiGirlId;
+  displayName: string;
+  myRank: number | null;
   globalEntries: LeaderboardEntry[];
   globalLoading: boolean;
   myRuns: GameRunRecord[];
   myRunsLoading: boolean;
-  needsExternalBrowser: boolean;
-  authError: string | null;
-  onSignIn: () => Promise<void>;
-  onSignOut: () => Promise<void>;
+  onRename: (nextName: string) => Promise<boolean>;
+  onRefresh: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -40,16 +32,14 @@ export function LeaderboardSheet({
   open,
   t,
   locale,
-  user,
-  bossCharacter,
+  displayName,
+  myRank,
   globalEntries,
   globalLoading,
   myRuns,
   myRunsLoading,
-  needsExternalBrowser,
-  authError,
-  onSignIn,
-  onSignOut,
+  onRename,
+  onRefresh,
   onClose
 }: LeaderboardSheetProps) {
   const [tab, setTab] = useState<'global' | 'history'>('global');
@@ -58,14 +48,12 @@ export function LeaderboardSheet({
   const [nameSaving, setNameSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSavedBadge, setNameSavedBadge] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!open) return null;
 
-  const myBoardEntry = user ? globalEntries.find((e) => e.ownerId === user.uid) : null;
-  const myRankIndex = user ? globalEntries.findIndex((e) => e.ownerId === user.uid) : -1;
-
   const startEditingName = () => {
-    setDraftName(myBoardEntry?.displayName || user?.displayName || '');
+    setDraftName(displayName);
     setNameError(null);
     setNameSavedBadge(false);
     setEditingName(true);
@@ -81,7 +69,7 @@ export function LeaderboardSheet({
     setNameSaving(true);
     setNameError(null);
     try {
-      const ok = await updatePlayerNickname(trimmed, locale, bossCharacter);
+      const ok = await onRename(trimmed);
       if (ok) {
         setEditingName(false);
         setNameSavedBadge(true);
@@ -96,6 +84,16 @@ export function LeaderboardSheet({
     }
   };
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t.board.title}>
       <div className="sheet-card">
@@ -104,60 +102,39 @@ export function LeaderboardSheet({
             <Trophy size={20} className="icon-gold" />
             <h2>{t.board.title}</h2>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t.board.close}>
-            <X size={20} />
-          </button>
+          <div className="sheet-header-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => void handleRefresh()}
+              aria-label={t.board.refresh}
+              title={t.board.refresh}
+            >
+              <RefreshCw size={16} className={refreshing ? 'spin-icon' : ''} />
+            </button>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t.board.close}>
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div className="player-strip">
-          {user ? (
-            <div className="player-strip-logged">
-              <div className="player-identity">
-                <span className="player-dot" />
-                <span className="player-name-label">
-                  {myBoardEntry?.displayName || user.displayName || 'Player'}
-                </span>
-                {myRankIndex >= 0 && <span className="rank-chip">#{myRankIndex + 1}</span>}
-                {nameSavedBadge && <span className="saved-chip">{t.board.saved}</span>}
-              </div>
-              <div className="player-actions">
-                <button type="button" className="mini-pill-btn" onClick={startEditingName}>
-                  <Edit3 size={13} />
-                  <span>{t.board.editNickname}</span>
-                </button>
-                <button
-                  type="button"
-                  className="mini-pill-btn ghost"
-                  onClick={() => void onSignOut()}
-                >
-                  <LogOut size={13} />
-                  <span>{t.signOut}</span>
-                </button>
-              </div>
+          <div className="player-strip-logged">
+            <div className="player-identity">
+              <span className="player-dot" />
+              <span className="player-name-label">{displayName || 'PopPlayer'}</span>
+              {myRank !== null && <span className="rank-chip">#{myRank}</span>}
+              {nameSavedBadge && <span className="saved-chip">{t.board.saved}</span>}
             </div>
-          ) : (
-            <div className="player-strip-guest">
-              <button type="button" className="primary-btn compact" onClick={() => void onSignIn()}>
-                <LogIn size={16} />
-                <span>{t.signIn}</span>
+            <div className="player-actions">
+              <button type="button" className="mini-pill-btn" onClick={startEditingName}>
+                <Edit3 size={13} />
+                <span>{t.board.editNickname}</span>
               </button>
-              {needsExternalBrowser && (
-                <a
-                  className="browser-fallback-link"
-                  href={getStandaloneBrowserUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink size={14} />
-                  <span>{t.gameOver.openInBrowser}</span>
-                </a>
-              )}
             </div>
-          )}
+          </div>
 
-          {authError && <p className="inline-error">{authError}</p>}
-
-          {editingName && user && (
+          {editingName && (
             <form className="nickname-form" onSubmit={handleSaveNickname}>
               <input
                 type="text"
@@ -203,19 +180,19 @@ export function LeaderboardSheet({
 
         <div className="sheet-body">
           {tab === 'global' ? (
-            globalLoading ? (
+            globalLoading && globalEntries.length === 0 ? (
               <div className="empty-state">{t.board.loading}</div>
             ) : globalEntries.length === 0 ? (
               <div className="empty-state">{t.board.emptyGlobal}</div>
             ) : (
               <ul className="rank-list">
                 {globalEntries.map((entry, idx) => {
-                  const isMe = user?.uid === entry.ownerId;
                   const rankNum = idx + 1;
+                  const charId: AiGirlId = entry.bossCharacter;
                   return (
                     <li
                       key={entry.id}
-                      className={`rank-row ${isMe ? 'is-me' : ''} ${rankNum <= 3 ? `top-${rankNum}` : ''}`}
+                      className={`rank-row ${entry.isMe ? 'is-me' : ''} ${rankNum <= 3 ? `top-${rankNum}` : ''}`}
                     >
                       <div className="rank-num">
                         {rankNum === 1 ? (
@@ -230,17 +207,17 @@ export function LeaderboardSheet({
                       </div>
                       <div className="rank-creature">
                         <AiGirlToken
-                          characterId={entry.bossCharacter}
+                          characterId={charId}
                           levelIndex={entry.highestLevel}
                           size={32}
-                          title={AI_GIRL_MAP[entry.bossCharacter].names[locale]}
+                          title={AI_GIRL_MAP[charId].names[locale]}
                         />
                       </div>
                       <div className="rank-info">
                         <div className="rank-name-row">
                           <span className="rank-flag">{getFlagForLocale(entry.language)}</span>
                           <span className="rank-name">{entry.displayName}</span>
-                          {isMe && <span className="you-tag">{t.board.you}</span>}
+                          {entry.isMe && <span className="you-tag">{t.board.you}</span>}
                         </div>
                         <div className="rank-sub">
                           <span>Lv.{entry.highestLevel + 1}</span>
@@ -258,70 +235,54 @@ export function LeaderboardSheet({
                 })}
               </ul>
             )
-          ) : !user ? (
-            <div className="empty-state-cta">
-              <p>{t.board.signInHistoryHint}</p>
-              <button type="button" className="primary-btn" onClick={() => void onSignIn()}>
-                <LogIn size={16} />
-                <span>{t.signIn}</span>
-              </button>
-              {needsExternalBrowser && (
-                <a
-                  className="browser-fallback-link"
-                  href={getStandaloneBrowserUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink size={14} />
-                  <span>{t.gameOver.openInBrowser}</span>
-                </a>
-              )}
-            </div>
-          ) : myRunsLoading ? (
+          ) : myRunsLoading && myRuns.length === 0 ? (
             <div className="empty-state">{t.board.loading}</div>
           ) : myRuns.length === 0 ? (
             <div className="empty-state">{t.board.emptyHistory}</div>
           ) : (
             <ul className="rank-list">
-              {myRuns.map((run) => (
-                <li key={run.id} className="rank-row history-row">
-                  <div className="rank-creature">
-                    <AiGirlToken
-                      characterId={run.bossCharacter}
-                      levelIndex={run.highestLevel}
-                      size={34}
-                      title={AI_GIRL_MAP[run.bossCharacter].names[locale]}
-                    />
-                  </div>
-                  <div className="rank-info">
-                    <div className="rank-name-row">
-                      <span className="rank-name">
-                        Lv.{run.highestLevel + 1} · {AI_GIRL_MAP[run.bossCharacter].names[locale]}
-                      </span>
-                      {run.ultimateCount > 0 && (
-                        <span className="king-pill">👑 ×{run.ultimateCount}</span>
-                      )}
+              {myRuns.map((run) => {
+                const charId: AiGirlId = run.bossCharacter;
+                return (
+                  <li key={run.id} className="rank-row history-row">
+                    <div className="rank-creature">
+                      <AiGirlToken
+                        characterId={charId}
+                        levelIndex={run.highestLevel}
+                        size={34}
+                        title={AI_GIRL_MAP[charId].names[locale]}
+                      />
                     </div>
-                    <div className="rank-sub">
-                      <span>
-                        {t.board.comboLabel} ×{run.maxCombo}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {t.board.mergesLabel} {run.merges}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {new Date(run.createdAtMs).toLocaleDateString(locale, {
-                          month: 'short',
-                          day: 'numeric'
-                        })}
-                      </span>
+                    <div className="rank-info">
+                      <div className="rank-name-row">
+                        <span className="rank-name">
+                          Lv.{run.highestLevel + 1} · {AI_GIRL_MAP[charId].names[locale]}
+                        </span>
+                        {run.ultimateCount > 0 && (
+                          <span className="king-pill">👑 ×{run.ultimateCount}</span>
+                        )}
+                      </div>
+                      <div className="rank-sub">
+                        <span>
+                          {t.board.comboLabel} ×{run.maxCombo}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {t.board.mergesLabel} {run.merges}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {new Date(run.createdAtMs).toLocaleDateString(locale, {
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="rank-score">{run.score.toLocaleString()}</div>
-                </li>
-              ))}
+                    <div className="rank-score">{run.score.toLocaleString()}</div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

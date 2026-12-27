@@ -2,17 +2,17 @@
   "entities": {
     "PopPopLeaderboardEntry": {
       "title": "FatFish Pop Pop Leaderboard Entry",
-      "description": "Public best score record for a player on the global 12-level FatFish Pop Pop leaderboard (no PII).",
+      "description": "Public best score record for a player on the global 12-level FatFish Pop Pop leaderboard, keyed server-side by an opaque SHA-256 IP hash (no raw IP or PII stored).",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
-          "description": "Authenticated user UID owning this leaderboard entry (matches document ID).",
+          "description": "Opaque server-computed IP hash ID (ip_<20-hex>) owning this leaderboard entry (matches document ID; never raw IP).",
           "maxLength": 128
         },
         "displayName": {
           "type": "string",
-          "description": "Public player nickname shown on the leaderboard (no email PII or ASCII control chars, trimmed 1-24 chars).",
+          "description": "Player-chosen public nickname shown on the leaderboard (no email PII or control chars, trimmed 1-24 chars).",
           "maxLength": 24
         },
         "bestScore": {
@@ -41,8 +41,8 @@
         },
         "gamesPlayed": {
           "type": "integer",
-          "description": "Total saved games played by this player.",
-          "minimum": 1,
+          "description": "Total saved games played by this IP profile (0 if profile was created by setting nickname prior to first game).",
+          "minimum": 0,
           "maximum": 100000
         },
         "language": {
@@ -71,12 +71,12 @@
     },
     "PopPopGameRun": {
       "title": "FatFish Pop Pop Game Run",
-      "description": "Private individual 12-level game session record owned by a signed-in player.",
+      "description": "Individual 12-level game session record keyed by the player's server-hashed IP ID.",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
-          "description": "Authenticated user UID owning this run record.",
+          "description": "Opaque server-computed IP hash ID owning this run record.",
           "maxLength": 128
         },
         "score": {
@@ -141,13 +141,13 @@
     }
   },
   "firestore": {
-    "/pop_pop_leaderboard/{userId}": {
+    "/pop_pop_leaderboard/{playerId}": {
       "schema": "PopPopLeaderboardEntry",
-      "description": "Public global leaderboard for FatFish Pop Pop storing one non-PII high-score profile per authenticated player."
+      "description": "Backend-only global leaderboard collection for FatFish Pop Pop accessed via Express server.js (/api/leaderboard, /api/me, /api/profile, /api/runs)."
     },
     "/pop_pop_runs/{runId}": {
       "schema": "PopPopGameRun",
-      "description": "Private per-user match history records for FatFish Pop Pop readable and writable only by the owner."
+      "description": "Backend-only IP-keyed match history collection for FatFish Pop Pop accessed via Express server.js (/api/me, /api/runs)."
     }
   }
 }

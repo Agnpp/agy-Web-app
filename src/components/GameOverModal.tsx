@@ -1,16 +1,8 @@
-import type { User } from 'firebase/auth';
-import {
-  CheckCircle2,
-  ExternalLink,
-  LogIn,
-  RotateCcw,
-  Sparkles,
-  Trophy
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Edit3, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { GameSnapshot } from '../game/PopPopCanvas';
 import type { LocaleCode, TranslationPack } from '../i18n/translations';
 import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
-import { getStandaloneBrowserUrl } from '../firebase/config';
 import { AiGirlToken } from './AiGirlToken';
 
 interface GameOverModalProps {
@@ -19,14 +11,14 @@ interface GameOverModalProps {
   locale: LocaleCode;
   lineup: readonly AiGirlId[];
   snapshot: GameSnapshot | null;
-  user: User | null;
+  displayName: string;
   saving: boolean;
   saved: boolean;
+  syncedCloud: boolean;
   isNewBest: boolean;
   globalRank: number | null;
   saveError: string | null;
-  needsExternalBrowser: boolean;
-  onSaveWithGoogle: () => Promise<void>;
+  onRename: (nextName: string) => Promise<boolean>;
   onPlayAgain: () => void;
   onOpenLeaderboard: () => void;
 }
@@ -37,21 +29,54 @@ export function GameOverModal({
   locale,
   lineup,
   snapshot,
-  user,
+  displayName,
   saving,
   saved,
+  syncedCloud,
   isNewBest,
   globalRank,
   saveError,
-  needsExternalBrowser,
-  onSaveWithGoogle,
+  onRename,
   onPlayAgain,
   onOpenLeaderboard
 }: GameOverModalProps) {
+  const [draftName, setDraftName] = useState(displayName);
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameSaved, setNameSaved] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftName(displayName);
+  }, [displayName, open]);
+
   if (!open || !snapshot) return null;
 
   const topCharId = lineup[snapshot.highestLevel] || lineup[0];
   const topGirl = AI_GIRL_MAP[topCharId];
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = draftName.trim();
+    if (trimmed.length < 1 || trimmed.length > 24) {
+      setNameError(t.errors.nicknameInvalid);
+      return;
+    }
+    setNameSaving(true);
+    setNameError(null);
+    try {
+      const ok = await onRename(trimmed);
+      if (ok) {
+        setNameSaved(true);
+        window.setTimeout(() => setNameSaved(false), 2000);
+      } else {
+        setNameError(t.errors.nicknameInvalid);
+      }
+    } catch {
+      setNameError(t.errors.saveFailed);
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t.gameOver.title}>
@@ -105,49 +130,38 @@ export function GameOverModal({
             <div className="save-status done">
               <CheckCircle2 size={17} />
               <span>
-                {t.gameOver.savedCloud}
-                {globalRank ? ` · ${t.gameOver.yourRank} #${globalRank}` : ''}
+                {syncedCloud ? t.gameOver.savedCloud : t.gameOver.savedLocal}
+                {syncedCloud && globalRank ? ` · ${t.gameOver.yourRank} #${globalRank}` : ''}
               </span>
             </div>
-          ) : !user ? (
-            <>
-              <p className="save-hint">{t.gameOver.signInBenefit}</p>
+          ) : null}
+
+          <form className="gameover-name-form" onSubmit={handleRenameSubmit}>
+            <label className="gameover-name-label" htmlFor="gameover-nickname-input">
+              <Edit3 size={12} />
+              <span>{t.gameOver.nicknamePrompt}</span>
+              {nameSaved && <span className="saved-chip">{t.board.saved}</span>}
+            </label>
+            <div className="gameover-name-row">
+              <input
+                id="gameover-nickname-input"
+                type="text"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                maxLength={24}
+                placeholder={t.board.nicknamePlaceholder}
+              />
               <button
-                type="button"
-                className="primary-btn full"
-                onClick={() => void onSaveWithGoogle()}
+                type="submit"
+                className="mini-pill-btn primary"
+                disabled={nameSaving || draftName.trim().length === 0}
               >
-                <LogIn size={17} />
-                <span>{t.gameOver.signInToSave}</span>
+                {t.board.save}
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="primary-btn full"
-              onClick={() => void onSaveWithGoogle()}
-            >
-              <Trophy size={17} />
-              <span>{t.gameOver.savedCloud}</span>
-            </button>
-          )}
-
-          {saveError && <p className="inline-error">{saveError}</p>}
-
-          {needsExternalBrowser && (
-            <div className="popup-fallback-box">
-              <p>{t.gameOver.popupBlockedHint}</p>
-              <a
-                className="browser-fallback-link"
-                href={getStandaloneBrowserUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={14} />
-                <span>{t.gameOver.openInBrowser}</span>
-              </a>
             </div>
-          )}
+          </form>
+
+          {(nameError || saveError) && <p className="inline-error">{nameError || saveError}</p>}
         </div>
 
         <div className="gameover-actions">
