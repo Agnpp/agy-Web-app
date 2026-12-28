@@ -35,6 +35,7 @@ export interface PlayerProfile {
   ultimateCount: number;
   bossCharacter: AiGirlId;
   gamesPlayed: number;
+  runsIncluded: boolean;
   runs: GameRunRecord[];
 }
 
@@ -181,11 +182,12 @@ function mergeRuns(serverRuns: GameRunRecord[], localRuns: GameRunRecord[]): Gam
     .slice(0, 50);
 }
 
-export async function fetchGlobalLeaderboard(): Promise<{
+export async function fetchGlobalLeaderboard(options?: { forceRefresh?: boolean }): Promise<{
   entries: LeaderboardEntry[];
   myRank: number | null;
 }> {
-  const resp = await fetch('/api/leaderboard', { cache: 'no-store' });
+  const url = options?.forceRefresh ? '/api/leaderboard?refresh=1' : '/api/leaderboard';
+  const resp = await fetch(url, { cache: 'no-store' });
   if (!resp.ok) {
     throw new Error(`Leaderboard fetch failed: ${resp.status}`);
   }
@@ -211,31 +213,38 @@ export async function fetchGlobalLeaderboard(): Promise<{
   };
 }
 
-export async function fetchMyProfile(): Promise<PlayerProfile> {
+export async function fetchMyProfile(options?: { includeRuns?: boolean }): Promise<PlayerProfile> {
+  const includeRuns = options?.includeRuns ?? true;
   const localRuns = loadLocalRuns();
   const localBest = loadLocalBest();
   const localName = loadLocalNickname();
 
-  const resp = await fetch('/api/me', { cache: 'no-store' });
+  const url = includeRuns ? '/api/me' : '/api/me?includeRuns=false';
+  const resp = await fetch(url, { cache: 'no-store' });
   if (!resp.ok) {
     throw new Error(`Profile fetch failed: ${resp.status}`);
   }
   const data = (await resp.json()) as Record<string, unknown>;
-  const serverRuns: GameRunRecord[] = Array.isArray(data.runs)
-    ? data.runs.map((r: Record<string, unknown>) => ({
-        id: String(r.id || ''),
-        score: clampInt(Number(r.score || 0), 0, 999999),
-        highestLevel: clampInt(Number(r.highestLevel ?? 0), 0, 11),
-        ultimateCount: clampInt(Number(r.ultimateCount ?? 0), 0, 100),
-        bossCharacter: safeCharId(r.bossCharacter),
-        maxCombo: clampInt(Number(r.maxCombo || 0), 0, 50),
-        merges: clampInt(Number(r.merges || 0), 0, 5000),
-        language: (r.language as LocaleCode) || 'en',
-        createdAtMs: Number(r.createdAtMs || Date.now())
-      }))
-    : [];
+  const runsIncluded =
+    typeof data.runsIncluded === 'boolean' ? data.runsIncluded : Array.isArray(data.runs);
 
-  const mergedRuns = mergeRuns(serverRuns, localRuns);
+  let finalRuns = localRuns;
+  if (includeRuns && runsIncluded && Array.isArray(data.runs)) {
+    const serverRuns: GameRunRecord[] = data.runs.map((r: Record<string, unknown>) => ({
+      id: String(r.id || ''),
+      score: clampInt(Number(r.score || 0), 0, 999999),
+      highestLevel: clampInt(Number(r.highestLevel ?? 0), 0, 11),
+      ultimateCount: clampInt(Number(r.ultimateCount ?? 0), 0, 100),
+      bossCharacter: safeCharId(r.bossCharacter),
+      maxCombo: clampInt(Number(r.maxCombo || 0), 0, 50),
+      merges: clampInt(Number(r.merges || 0), 0, 5000),
+      language: (r.language as LocaleCode) || 'en',
+      createdAtMs: Number(r.createdAtMs || Date.now())
+    }));
+    finalRuns = mergeRuns(serverRuns, localRuns);
+    saveLocalRuns(finalRuns);
+  }
+
   const serverBest = clampInt(Number(data.bestScore || 0), 0, 999999);
   const bestScore = Math.max(serverBest, localBest);
   const defaultName = String(data.defaultName || 'PopPlayer');
@@ -243,7 +252,6 @@ export async function fetchMyProfile(): Promise<PlayerProfile> {
   const serverName = sanitizeNickname(String(data.displayName || ''));
   const resolvedName = serverHasCustom ? serverName : localName || serverName || defaultName;
 
-  saveLocalRuns(mergedRuns);
   if (bestScore > 0) saveLocalBest(bestScore);
   if (serverHasCustom && serverName) saveLocalNickname(serverName);
 
@@ -255,8 +263,9 @@ export async function fetchMyProfile(): Promise<PlayerProfile> {
     highestLevel: clampInt(Number(data.highestLevel ?? 0), 0, 11),
     ultimateCount: clampInt(Number(data.ultimateCount ?? 0), 0, 10000),
     bossCharacter: safeCharId(data.bossCharacter),
-    gamesPlayed: Math.max(clampInt(Number(data.gamesPlayed || 0), 0, 100000), mergedRuns.length),
-    runs: mergedRuns
+    gamesPlayed: Math.max(clampInt(Number(data.gamesPlayed || 0), 0, 100000), finalRuns.length),
+    runsIncluded: includeRuns && runsIncluded,
+    runs: finalRuns
   };
 }
 
@@ -267,7 +276,11 @@ export async function saveGameResult(input: SaveRunInput): Promise<SaveRunOutcom
   const bossCharacter = safeCharId(input.bossCharacter);
   const maxCombo = clampInt(input.maxCombo, 0, 50);
   const merges = clampInt(input.merges, 0, 5000);
-  const preferredName = sanitizeNickname(input.displayName || loadLocalNickname());
+  const explicitInputName = sanitizeNickname(input.displayName);
+  const localSavedName = loadLocalNickname();
+  const preferredName =
+    (explicitInputName && explicitInputName !== 'PopPlayer' ? explicitInputName : '') ||
+    (localSavedName && localSavedName !== 'PopPlayer' ? localSavedName : '');
 
   const prevBest = loadLocalBest();
   const localRun: GameRunRecord = {
@@ -313,7 +326,7 @@ export async function saveGameResult(input: SaveRunInput): Promise<SaveRunOutcom
     const finalRun = data.run?.id ? data.run : localRun;
     const syncedRuns = mergeRuns([finalRun], loadLocalRuns());
     saveLocalRuns(syncedRuns);
-    const resolvedName = sanitizeNickname(data.displayName) || preferredName || 'PopPlayer';
+    const resolvedName = sanitizeNickname(data.displayName) || preferredName;
     return {
       saved: true,
       syncedCloud: true,
@@ -326,7 +339,7 @@ export async function saveGameResult(input: SaveRunInput): Promise<SaveRunOutcom
       saved: true,
       syncedCloud: false,
       isNewBest: score > prevBest,
-      displayName: preferredName || 'PopPlayer',
+      displayName: preferredName,
       run: localRun
     };
   }

@@ -41,13 +41,23 @@ export function GameOverModal({
   onOpenLeaderboard
 }: GameOverModalProps) {
   const [draftName, setDraftName] = useState(displayName);
+  const [draftDirty, setDraftDirty] = useState(false);
   const [nameSaving, setNameSaving] = useState(false);
   const [nameSaved, setNameSaved] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
-    setDraftName(displayName);
-  }, [displayName, open]);
+    if (open) {
+      setDraftDirty(false);
+      setDraftName(displayName);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (open && !draftDirty) {
+      setDraftName(displayName);
+    }
+  }, [displayName, draftDirty, open]);
 
   if (!open || !snapshot) return null;
 
@@ -66,6 +76,7 @@ export function GameOverModal({
     try {
       const ok = await onRename(trimmed);
       if (ok) {
+        setDraftDirty(false);
         setNameSaved(true);
         window.setTimeout(() => setNameSaved(false), 2000);
       } else {
@@ -147,7 +158,10 @@ export function GameOverModal({
                 id="gameover-nickname-input"
                 type="text"
                 value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
+                onChange={(e) => {
+                  setDraftDirty(true);
+                  setDraftName(e.target.value);
+                }}
                 maxLength={24}
                 placeholder={t.board.nicknamePlaceholder}
               />

@@ -1106,6 +1106,31 @@ body,
   gap: 12px;
 }
 
+.empty-state.error-state {
+  color: #fecdd3;
+}
+
+.board-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  color: #fecdd3;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.board-error-banner > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+
 /* Game Over Card */
 .gameover-card {
   padding: 20px 18px 18px;

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Crown, Edit3, History, RefreshCw, Trophy, X } from 'lucide-react';
-import type { LocaleCode, TranslationPack } from '../i18n/translations';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Crown, Edit3, History, RefreshCw, Trophy, X } from 'lucide-react';
+import type { BoardStatusCopy, LocaleCode, TranslationPack } from '../i18n/translations';
 import type { GameRunRecord, LeaderboardEntry } from '../api/scores';
 import { AI_GIRL_MAP, type AiGirlId } from '../game/aiGirls';
 import { AiGirlToken } from './AiGirlToken';
@@ -8,28 +8,36 @@ import { AiGirlToken } from './AiGirlToken';
 interface LeaderboardSheetProps {
   open: boolean;
   t: TranslationPack;
+  boardStatus: BoardStatusCopy;
   locale: LocaleCode;
   displayName: string;
   myRank: number | null;
   globalEntries: LeaderboardEntry[];
   globalLoading: boolean;
+  globalError: boolean;
   myRuns: GameRunRecord[];
   myRunsLoading: boolean;
+  myRunsError: boolean;
+  onSelectTab: (tab: 'global' | 'history') => void;
   onRename: (nextName: string) => Promise<boolean>;
-  onRefresh: () => Promise<void>;
+  onRefresh: (tab: 'global' | 'history') => Promise<void>;
   onClose: () => void;
 }
 
 export function LeaderboardSheet({
   open,
   t,
+  boardStatus,
   locale,
   displayName,
   myRank,
   globalEntries,
   globalLoading,
+  globalError,
   myRuns,
   myRunsLoading,
+  myRunsError,
+  onSelectTab,
   onRename,
   onRefresh,
   onClose
@@ -41,6 +49,14 @@ export function LeaderboardSheet({
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSavedBadge, setNameSavedBadge] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setTab('global');
+      setEditingName(false);
+      setNameError(null);
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -76,11 +92,16 @@ export function LeaderboardSheet({
     }
   };
 
+  const handleSwitchTab = (nextTab: 'global' | 'history') => {
+    setTab(nextTab);
+    onSelectTab(nextTab);
+  };
+
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await onRefresh();
+      await onRefresh(tab);
     } finally {
       setRefreshing(false);
     }
@@ -155,7 +176,7 @@ export function LeaderboardSheet({
           <button
             type="button"
             className={`sheet-tab ${tab === 'global' ? 'active' : ''}`}
-            onClick={() => setTab('global')}
+            onClick={() => handleSwitchTab('global')}
           >
             <Trophy size={15} />
             <span>{t.board.globalTab}</span>
@@ -163,7 +184,7 @@ export function LeaderboardSheet({
           <button
             type="button"
             className={`sheet-tab ${tab === 'history' ? 'active' : ''}`}
-            onClick={() => setTab('history')}
+            onClick={() => handleSwitchTab('history')}
           >
             <History size={15} />
             <span>{t.board.myHistoryTab}</span>
@@ -174,107 +195,167 @@ export function LeaderboardSheet({
           {tab === 'global' ? (
             globalLoading && globalEntries.length === 0 ? (
               <div className="empty-state">{t.board.loading}</div>
+            ) : globalError && globalEntries.length === 0 ? (
+              <div className="empty-state error-state" role="alert">
+                <AlertCircle size={22} />
+                <span>{boardStatus.loadGlobalFailed}</span>
+                <button
+                  type="button"
+                  className="mini-pill-btn primary"
+                  onClick={() => void handleRefresh()}
+                  disabled={refreshing}
+                >
+                  <RefreshCw size={13} className={refreshing ? 'spin-icon' : ''} />
+                  <span>{boardStatus.retry}</span>
+                </button>
+              </div>
             ) : globalEntries.length === 0 ? (
               <div className="empty-state">{t.board.emptyGlobal}</div>
             ) : (
-              <ul className="rank-list">
-                {globalEntries.map((entry, idx) => {
-                  const rankNum = idx + 1;
-                  const charId: AiGirlId = entry.bossCharacter;
-                  return (
-                    <li
-                      key={entry.id}
-                      className={`rank-row ${entry.isMe ? 'is-me' : ''} ${rankNum <= 3 ? `top-${rankNum}` : ''}`}
+              <>
+                {globalError && (
+                  <div className="board-error-banner" role="alert">
+                    <AlertCircle size={14} />
+                    <span>{boardStatus.loadGlobalFailed}</span>
+                    <button
+                      type="button"
+                      className="mini-pill-btn ghost"
+                      onClick={() => void handleRefresh()}
+                      disabled={refreshing}
                     >
-                      <div className="rank-num">
-                        {rankNum === 1 ? (
-                          <Crown size={18} className="medal-1" />
-                        ) : rankNum === 2 ? (
-                          <span className="medal-badge medal-2">2</span>
-                        ) : rankNum === 3 ? (
-                          <span className="medal-badge medal-3">3</span>
-                        ) : (
-                          <span>{rankNum}</span>
-                        )}
-                      </div>
+                      {boardStatus.retry}
+                    </button>
+                  </div>
+                )}
+                <ul className="rank-list">
+                  {globalEntries.map((entry, idx) => {
+                    const rankNum = idx + 1;
+                    const charId: AiGirlId = entry.bossCharacter;
+                    return (
+                      <li
+                        key={entry.id}
+                        className={`rank-row ${entry.isMe ? 'is-me' : ''} ${rankNum <= 3 ? `top-${rankNum}` : ''}`}
+                      >
+                        <div className="rank-num">
+                          {rankNum === 1 ? (
+                            <Crown size={18} className="medal-1" />
+                          ) : rankNum === 2 ? (
+                            <span className="medal-badge medal-2">2</span>
+                          ) : rankNum === 3 ? (
+                            <span className="medal-badge medal-3">3</span>
+                          ) : (
+                            <span>{rankNum}</span>
+                          )}
+                        </div>
+                        <div className="rank-creature">
+                          <AiGirlToken
+                            characterId={charId}
+                            levelIndex={entry.highestLevel}
+                            size={32}
+                            title={AI_GIRL_MAP[charId].names[locale]}
+                          />
+                        </div>
+                        <div className="rank-info">
+                          <div className="rank-name-row">
+                            <span className="rank-name">{entry.displayName}</span>
+                            {entry.isMe && <span className="you-tag">{t.board.you}</span>}
+                          </div>
+                          <div className="rank-sub">
+                            <span>Lv.{entry.highestLevel + 1}</span>
+                            <span>·</span>
+                            <span>👑 ×{entry.ultimateCount}</span>
+                            <span>·</span>
+                            <span>
+                              {entry.gamesPlayed} {t.board.gamesUnit}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="rank-score">{entry.bestScore.toLocaleString()}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )
+          ) : myRunsLoading && myRuns.length === 0 ? (
+            <div className="empty-state">{t.board.loading}</div>
+          ) : myRunsError && myRuns.length === 0 ? (
+            <div className="empty-state error-state" role="alert">
+              <AlertCircle size={22} />
+              <span>{boardStatus.loadHistoryFailed}</span>
+              <button
+                type="button"
+                className="mini-pill-btn primary"
+                onClick={() => void handleRefresh()}
+                disabled={refreshing}
+              >
+                <RefreshCw size={13} className={refreshing ? 'spin-icon' : ''} />
+                <span>{boardStatus.retry}</span>
+              </button>
+            </div>
+          ) : myRuns.length === 0 ? (
+            <div className="empty-state">{t.board.emptyHistory}</div>
+          ) : (
+            <>
+              {myRunsError && (
+                <div className="board-error-banner" role="alert">
+                  <AlertCircle size={14} />
+                  <span>{boardStatus.localOnlyHint}</span>
+                  <button
+                    type="button"
+                    className="mini-pill-btn ghost"
+                    onClick={() => void handleRefresh()}
+                    disabled={refreshing}
+                  >
+                    {boardStatus.retry}
+                  </button>
+                </div>
+              )}
+              <ul className="rank-list">
+                {myRuns.map((run) => {
+                  const charId: AiGirlId = run.bossCharacter;
+                  return (
+                    <li key={run.id} className="rank-row history-row">
                       <div className="rank-creature">
                         <AiGirlToken
                           characterId={charId}
-                          levelIndex={entry.highestLevel}
-                          size={32}
+                          levelIndex={run.highestLevel}
+                          size={34}
                           title={AI_GIRL_MAP[charId].names[locale]}
                         />
                       </div>
                       <div className="rank-info">
                         <div className="rank-name-row">
-                          <span className="rank-name">{entry.displayName}</span>
-                          {entry.isMe && <span className="you-tag">{t.board.you}</span>}
+                          <span className="rank-name">
+                            Lv.{run.highestLevel + 1} · {AI_GIRL_MAP[charId].names[locale]}
+                          </span>
+                          {run.ultimateCount > 0 && (
+                            <span className="king-pill">👑 ×{run.ultimateCount}</span>
+                          )}
                         </div>
                         <div className="rank-sub">
-                          <span>Lv.{entry.highestLevel + 1}</span>
-                          <span>·</span>
-                          <span>👑 ×{entry.ultimateCount}</span>
+                          <span>
+                            {t.board.comboLabel} ×{run.maxCombo}
+                          </span>
                           <span>·</span>
                           <span>
-                            {entry.gamesPlayed} {t.board.gamesUnit}
+                            {t.board.mergesLabel} {run.merges}
+                          </span>
+                          <span>·</span>
+                          <span>
+                            {new Date(run.createdAtMs).toLocaleDateString(locale, {
+                              month: 'short',
+                              day: 'numeric'
+                            })}
                           </span>
                         </div>
                       </div>
-                      <div className="rank-score">{entry.bestScore.toLocaleString()}</div>
+                      <div className="rank-score">{run.score.toLocaleString()}</div>
                     </li>
                   );
                 })}
               </ul>
-            )
-          ) : myRunsLoading && myRuns.length === 0 ? (
-            <div className="empty-state">{t.board.loading}</div>
-          ) : myRuns.length === 0 ? (
-            <div className="empty-state">{t.board.emptyHistory}</div>
-          ) : (
-            <ul className="rank-list">
-              {myRuns.map((run) => {
-                const charId: AiGirlId = run.bossCharacter;
-                return (
-                  <li key={run.id} className="rank-row history-row">
-                    <div className="rank-creature">
-                      <AiGirlToken
-                        characterId={charId}
-                        levelIndex={run.highestLevel}
-                        size={34}
-                        title={AI_GIRL_MAP[charId].names[locale]}
-                      />
-                    </div>
-                    <div className="rank-info">
-                      <div className="rank-name-row">
-                        <span className="rank-name">
-                          Lv.{run.highestLevel + 1} · {AI_GIRL_MAP[charId].names[locale]}
-                        </span>
-                        {run.ultimateCount > 0 && (
-                          <span className="king-pill">👑 ×{run.ultimateCount}</span>
-                        )}
-                      </div>
-                      <div className="rank-sub">
-                        <span>
-                          {t.board.comboLabel} ×{run.maxCombo}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {t.board.mergesLabel} {run.merges}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {new Date(run.createdAtMs).toLocaleDateString(locale, {
-                            month: 'short',
-                            day: 'numeric'
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="rank-score">{run.score.toLocaleString()}</div>
-                  </li>
-                );
-              })}
-            </ul>
+            </>
           )}
         </div>
       </div>

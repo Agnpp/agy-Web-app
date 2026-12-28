@@ -308,12 +308,47 @@ async function listCollectionDocs(collectionId, pageSize = 200) {
   return Array.isArray(json.documents) ? json.documents : [];
 }
 
-async function listTopLeaderboard(limitCount = 50) {
+const LEADERBOARD_CACHE_TTL_MS = 60_000;
+const MANUAL_REFRESH_COOLDOWN_MS = 5_000;
+
+let leaderboardCache = {
+  entries: null,
+  fetchedAtMs: 0
+};
+let leaderboardInFlight = null;
+
+function sortLeaderboardEntries(list) {
+  return [...list].sort(
+    (a, b) => b.bestScore - a.bestScore || b.updatedAtMs - a.updatedAtMs
+  );
+}
+
+function patchCachedLeaderboardEntry(savedEntry, limitCount = 50) {
+  if (!leaderboardCache.entries) return;
+  const withoutMe = leaderboardCache.entries.filter((e) => e.ownerId !== savedEntry.ownerId);
+
+  if (savedEntry.bestScore <= 0) {
+    leaderboardCache.entries = withoutMe;
+    return;
+  }
+
+  const wasInCache = withoutMe.length !== leaderboardCache.entries.length;
+  if (wasInCache || withoutMe.length < limitCount) {
+    leaderboardCache.entries = sortLeaderboardEntries([...withoutMe, savedEntry]).slice(0, limitCount);
+    return;
+  }
+
+  const lowest = withoutMe[withoutMe.length - 1];
+  if (!lowest || savedEntry.bestScore >= lowest.bestScore) {
+    leaderboardCache.entries = sortLeaderboardEntries([...withoutMe, savedEntry]).slice(0, limitCount);
+  }
+}
+
+async function queryTopLeaderboardRaw(limitCount = 50) {
   if (!USE_FIRESTORE_REST) {
-    return Array.from(devLeaderboard.values())
-      .filter((e) => e.bestScore > 0)
-      .sort((a, b) => b.bestScore - a.bestScore || b.updatedAtMs - a.updatedAtMs)
-      .slice(0, limitCount);
+    return sortLeaderboardEntries(
+      Array.from(devLeaderboard.values()).filter((e) => e.bestScore > 0)
+    ).slice(0, limitCount);
   }
   const resp = await firestoreFetch(':runQuery', {
     method: 'POST',
@@ -333,12 +368,48 @@ async function listTopLeaderboard(limitCount = 50) {
       .filter((e) => e.bestScore > 0);
   }
   // Fallback to direct document listing + JS sort if an Enterprise index isn't ready
+  console.warn(
+    `[firestore-fallback] listTopLeaderboard :runQuery failed (HTTP ${resp.status}); scanning up to 200 docs`
+  );
   const docs = await listCollectionDocs('pop_pop_leaderboard', 200);
-  return docs
-    .map(decodeLeaderboardDoc)
-    .filter((e) => e.bestScore > 0)
-    .sort((a, b) => b.bestScore - a.bestScore || b.updatedAtMs - a.updatedAtMs)
-    .slice(0, limitCount);
+  return sortLeaderboardEntries(
+    docs.map(decodeLeaderboardDoc).filter((e) => e.bestScore > 0)
+  ).slice(0, limitCount);
+}
+
+async function listTopLeaderboard(limitCount = 50, options = {}) {
+  const { forceRefresh = false } = options;
+  const now = Date.now();
+  const ageMs = now - leaderboardCache.fetchedAtMs;
+
+  if (leaderboardCache.entries !== null) {
+    const canUseCache = forceRefresh
+      ? ageMs < MANUAL_REFRESH_COOLDOWN_MS
+      : ageMs < LEADERBOARD_CACHE_TTL_MS;
+    if (canUseCache) {
+      return { entries: leaderboardCache.entries.slice(0, limitCount), cacheStatus: 'HIT' };
+    }
+  }
+
+  if (!leaderboardInFlight) {
+    leaderboardInFlight = queryTopLeaderboardRaw(limitCount)
+      .then((entries) => {
+        leaderboardCache = {
+          entries,
+          fetchedAtMs: Date.now()
+        };
+        return entries;
+      })
+      .finally(() => {
+        leaderboardInFlight = null;
+      });
+  }
+
+  const entries = await leaderboardInFlight;
+  return {
+    entries: entries.slice(0, limitCount),
+    cacheStatus: forceRefresh ? 'REFRESH' : 'MISS'
+  };
 }
 
 async function listPlayerRuns(playerId, limitCount = 50) {
@@ -372,6 +443,9 @@ async function listPlayerRuns(playerId, limitCount = 50) {
       .sort((a, b) => b.createdAtMs - a.createdAtMs);
   }
   // Fallback to direct document listing + owner filter
+  console.warn(
+    `[firestore-fallback] listPlayerRuns :runQuery failed (HTTP ${resp.status}); scanning up to 200 docs`
+  );
   const docs = await listCollectionDocs('pop_pop_runs', 200);
   return docs
     .map(decodeRunDoc)
@@ -454,7 +528,9 @@ app.get('/api/leaderboard', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const { playerId } = getPlayerIdentity(req);
-    const entries = await listTopLeaderboard(50);
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const { entries, cacheStatus } = await listTopLeaderboard(50, { forceRefresh });
+    res.setHeader('X-Leaderboard-Cache', cacheStatus);
     const publicEntries = entries.map((e) => toPublicEntry(e, playerId));
     const rankIdx = publicEntries.findIndex((e) => e.isMe);
     res.json({
@@ -471,11 +547,13 @@ app.get('/api/me', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const { playerId, defaultName } = getPlayerIdentity(req);
-    const [profile, runs] = await Promise.all([
-      getLeaderboardDoc(playerId),
-      listPlayerRuns(playerId, 50)
-    ]);
-    res.json({
+    const includeRuns = req.query.includeRuns !== 'false' && req.query.includeRuns !== '0';
+
+    const [profile, runs] = includeRuns
+      ? await Promise.all([getLeaderboardDoc(playerId), listPlayerRuns(playerId, 50)])
+      : [await getLeaderboardDoc(playerId), null];
+
+    const payload = {
       displayName: profile?.displayName || defaultName,
       defaultName,
       hasCustomName: Boolean(profile && profile.displayName && profile.displayName !== defaultName),
@@ -484,8 +562,13 @@ app.get('/api/me', async (req, res) => {
       ultimateCount: profile?.ultimateCount || 0,
       bossCharacter: profile?.bossCharacter || 'ai-12',
       gamesPlayed: profile?.gamesPlayed || 0,
-      runs: runs.map(toPublicRun)
-    });
+      runsIncluded: includeRuns
+    };
+    if (includeRuns && runs) {
+      payload.runs = runs.map(toPublicRun);
+    }
+
+    res.json(payload);
   } catch (err) {
     console.error('GET /api/me error:', err);
     res.status(500).json({ error: 'failed_to_load_profile' });
@@ -526,6 +609,7 @@ app.patch('/api/profile', async (req, res) => {
     };
 
     const saved = await upsertLeaderboardDoc(nextEntry);
+    patchCachedLeaderboardEntry(saved);
     res.json({
       ok: true,
       displayName: saved.displayName,
@@ -554,7 +638,8 @@ app.post('/api/runs', async (req, res) => {
     const maxCombo = clampInt(req.body?.maxCombo, 0, 50);
     const merges = clampInt(req.body?.merges, 0, 5000);
     const language = sanitizeLocale(req.body?.language);
-    const requestedName = sanitizeNickname(req.body?.displayName);
+    const rawRequestedName = sanitizeNickname(req.body?.displayName);
+    const requestedName = rawRequestedName && rawRequestedName !== 'PopPlayer' ? rawRequestedName : '';
 
     const nowMs = Date.now();
     const createdRun = await createRunDoc({
@@ -579,8 +664,11 @@ app.post('/api/runs', async (req, res) => {
     const nextUltimates =
       nextHighest === 11 ? clampInt(prevUltimates + ultimateCount, 0, 10000) : 0;
 
+    // Never let a transient/unloaded client overwrite an existing custom cloud nickname
+    const existingCustomName =
+      existing?.displayName && existing.displayName !== defaultName ? existing.displayName : '';
     const resolvedName =
-      requestedName || existing?.displayName || defaultName;
+      existingCustomName || requestedName || existing?.displayName || defaultName;
 
     const savedEntry = await upsertLeaderboardDoc({
       ownerId: playerId,
@@ -593,6 +681,7 @@ app.post('/api/runs', async (req, res) => {
       language,
       updatedAtMs: nowMs
     });
+    patchCachedLeaderboardEntry(savedEntry);
 
     res.status(201).json({
       saved: true,

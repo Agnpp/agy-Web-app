@@ -712,6 +712,52 @@ export const SOUND_MENU_TRANSLATIONS: Record<LocaleCode, SoundMenuCopy> = {
   }
 };
 
+export interface BoardStatusCopy {
+  loadGlobalFailed: string;
+  loadHistoryFailed: string;
+  localOnlyHint: string;
+  retry: string;
+}
+
+export const BOARD_STATUS_TRANSLATIONS: Record<LocaleCode, BoardStatusCopy> = {
+  'zh-CN': {
+    loadGlobalFailed: '排行榜加载失败，请检查网络后重试',
+    loadHistoryFailed: '云端战绩加载失败，请稍后重试',
+    localOnlyHint: '云端同步失败，当前仅显示本地记录',
+    retry: '重试'
+  },
+  'zh-TW': {
+    loadGlobalFailed: '排行榜載入失敗，請檢查網路後重試',
+    loadHistoryFailed: '雲端戰績載入失敗，請稍後重試',
+    localOnlyHint: '雲端同步失敗，目前僅顯示本地紀錄',
+    retry: '重試'
+  },
+  en: {
+    loadGlobalFailed: 'Failed to load leaderboard. Check your connection and retry.',
+    loadHistoryFailed: 'Failed to load cloud history. Please try again.',
+    localOnlyHint: 'Cloud sync failed — showing local history only.',
+    retry: 'Retry'
+  },
+  ja: {
+    loadGlobalFailed: 'ランキングを読み込めませんでした。通信を確認して再試行してください',
+    loadHistoryFailed: 'クラウド履歴を読み込めませんでした。もう一度お試しください',
+    localOnlyHint: 'クラウド同期に失敗したため、ローカル履歴のみ表示しています',
+    retry: '再試行'
+  },
+  ko: {
+    loadGlobalFailed: '랭킹을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요',
+    loadHistoryFailed: '클라우드 기록을 불러오지 못했습니다. 다시 시도해 주세요',
+    localOnlyHint: '클라우드 동기화 실패 — 로컬 기록만 표시 중입니다',
+    retry: '다시 시도'
+  },
+  es: {
+    loadGlobalFailed: 'No se pudo cargar el ranking. Revisa tu conexión e inténtalo de nuevo.',
+    loadHistoryFailed: 'No se pudo cargar el historial en la nube. Inténtalo de nuevo.',
+    localOnlyHint: 'Error de sincronización — mostrando solo historial local.',
+    retry: 'Reintentar'
+  }
+};
+
 export function detectInitialLocale(): LocaleCode {
   if (typeof window === 'undefined') return 'en';
   try {
