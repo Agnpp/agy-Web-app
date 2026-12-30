@@ -8,6 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const homeDir = path.join(__dirname, 'home');
 const distDir = path.join(__dirname, 'dist');
+const petDir = path.join(__dirname, 'pet-dist');
 
 // Load Firebase/Firestore identifiers from workspace config with env overrides
 let configProjectId = 'perceptive-mason-wtpdm';
@@ -730,6 +731,35 @@ app.use(
 app.get(['/game', '/game/{*splat}'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'));
+});
+
+// Can't Pet Me! mini-game static assets & SPA under /pet/
+app.use((req, res, next) => {
+  const rawPath = req.originalUrl.split('?')[0];
+  if (rawPath === '/pet') {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(302, `/pet/${qs}`);
+    return;
+  }
+  next();
+});
+
+app.use(
+  '/pet',
+  express.static(petDir, {
+    index: 'index.html',
+    maxAge: '7d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  })
+);
+
+app.get(['/pet', '/pet/{*splat}'], (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(petDir, 'index.html'));
 });
 
 app.get('/{*splat}', (_req, res) => {
