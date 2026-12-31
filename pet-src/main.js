@@ -455,6 +455,57 @@ function getSaltTitle(count) {
   }
   return null;
 }
+const DRAG_TAUNTS = [
+    ["按着拖也没用哦~ 略略略♪", "Dragging won't save you~ ♪"],
+    ["手指黏在屏幕上了吗嘻嘻♡", "Finger glued to screen? ♡"],
+    ["滑这么快屏幕要冒烟啦~ 😈", "Careful, screen's smoking~ 😈"],
+    ["划拉空气好玩吗杂鱼~ ♪", "Fun swiping pure air? ♪"],
+  ],
+  UNTOUCHABLE_BOUNDS = { cx: 640, cy: 475, rx: 350, ry: 255 };
+function clampUntouchable(pos) {
+  const { cx, cy, rx, ry } = UNTOUCHABLE_BOUNDS,
+    e = Math.hypot((pos.x - cx) / rx, (pos.y - cy) / ry);
+  return e <= 1
+    ? pos
+    : { x: cx + (pos.x - cx) / e, y: cy + (pos.y - cy) / e };
+}
+function getUntouchableThreats(state) {
+  const list = [],
+    tr = state.transform,
+    pushPoint = (pt) => {
+      list.push({ x: pt.x, y: pt.y });
+      if (pt.isTouch && Number.isFinite(pt.screenX) && Number.isFinite(pt.screenY)) {
+        const g = ka(tr, pt.screenX - 24, pt.screenY - 62);
+        list.push(g);
+        list.push({ x: (pt.x + g.x) * 0.5, y: (pt.y + g.y) * 0.5 });
+      }
+    };
+  if (state.pointer && state.pointer.active) {
+    pushPoint(state.pointer);
+  }
+  if (state.activeTouches && state.activeTouches.size > 0) {
+    for (const pt of state.activeTouches.values()) {
+      pushPoint(pt);
+    }
+  }
+  return list;
+}
+function minThreatDist(pos, threats) {
+  let best = 1 / 0;
+  for (let i = 0; i < threats.length; i++) {
+    const d = de(pos, threats[i]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+function segPointDist(p, a, b) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-6) return de(p, a);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
 function _a(n, e, t, a) {
   const o = Math.min(0.085, 115 / Math.hypot(e.vx, e.vy)),
     s = { x: e.x + o * e.vx, y: e.y + o * e.vy };
@@ -473,43 +524,72 @@ function _a(n, e, t, a) {
   }
   return c;
 }
-function chooseUntouchableTarget(curPos, pointer, lastAngle, dodges) {
-  const lead = Math.min(0.095, 130 / Math.max(1, Math.hypot(pointer.vx, pointer.vy))),
-    pred = { x: pointer.x + lead * pointer.vx, y: pointer.y + lead * pointer.vy },
+function chooseUntouchableTarget(curPos, state, lastAngle, dodges) {
+  const pointer = state.pointer,
+    threats = getUntouchableThreats(state),
+    spd = Math.hypot(pointer.vx, pointer.vy),
+    lead = Math.min(0.12, 165 / Math.max(1, spd)),
+    predThreats = threats.map((pt) => ({
+      x: pt.x + lead * pointer.vx,
+      y: pt.y + lead * pointer.vy,
+    })),
     candidates = [];
   for (let r = 0; r < 24; r++) {
     const ang = ((r + ((dodges * 0.618) % 1)) * Math.PI) / 12,
-      dist = 240 + ((r * 11 + dodges * 7) % 14) * 14;
+      dist = 270 + ((r * 13 + dodges * 7) % 12) * 18;
     candidates.push(
-      dt({ x: curPos.x + dist * Math.cos(ang), y: curPos.y + dist * Math.sin(ang) }),
-    );
-  }
-  for (let k = 0; k < 8; k++) {
-    const ang = (k * Math.PI) / 4 + (dodges % 4) * 0.21;
-    candidates.push(
-      dt({
-        x: it.cx + it.rx * 0.86 * Math.cos(ang),
-        y: it.cy + it.ry * 0.86 * Math.sin(ang),
+      clampUntouchable({
+        x: curPos.x + dist * Math.cos(ang),
+        y: curPos.y + dist * Math.sin(ang),
       }),
     );
+  }
+  for (let k = 0; k < 12; k++) {
+    const ang = (k * Math.PI) / 6 + (dodges % 4) * 0.17;
+    candidates.push(
+      clampUntouchable({
+        x: UNTOUCHABLE_BOUNDS.cx + UNTOUCHABLE_BOUNDS.rx * 0.94 * Math.cos(ang),
+        y: UNTOUCHABLE_BOUNDS.cy + UNTOUCHABLE_BOUNDS.ry * 0.94 * Math.sin(ang),
+      }),
+    );
+  }
+  if (threats.length > 0) {
+    let tx = 0,
+      ty = 0;
+    for (const pt of threats) {
+      tx += pt.x;
+      ty += pt.y;
+    }
+    tx /= threats.length;
+    ty /= threats.length;
+    const oppAng = Math.atan2(UNTOUCHABLE_BOUNDS.cy - ty, UNTOUCHABLE_BOUNDS.cx - tx);
+    for (const delta of [0, 0.32, -0.32, 0.65, -0.65]) {
+      candidates.push(
+        clampUntouchable({
+          x: UNTOUCHABLE_BOUNDS.cx + UNTOUCHABLE_BOUNDS.rx * 0.96 * Math.cos(oppAng + delta),
+          y: UNTOUCHABLE_BOUNDS.cy + UNTOUCHABLE_BOUNDS.ry * 0.96 * Math.sin(oppAng + delta),
+        }),
+      );
+    }
   }
   let best = curPos,
     bestScore = -1 / 0;
   for (const h of candidates) {
     const distFromCur = de(curPos, h),
-      distFromPtr = de(h, pointer),
-      distFromPred = de(h, pred);
-    if (distFromCur < 155) continue;
+      dNow = threats.length ? minThreatDist(h, threats) : de(h, pointer),
+      dPred = predThreats.length ? minThreatDist(h, predThreats) : dNow;
+    if (distFromCur < 120 && dNow < 300) continue;
     const ang = Math.atan2(h.y - curPos.y, h.x - curPos.x),
-      turnBonus = lastAngle === null ? 0 : (1 - Math.cos(ang - lastAngle)) * 42,
-      safePenalty = distFromPtr < 250 ? -900 : 0,
+      turnBonus = lastAngle === null ? 0 : (1 - Math.cos(ang - lastAngle)) * 34,
+      safePenalty = dNow < 290 ? -1600 : dNow < 330 ? -380 : 0,
+      predPenalty = dPred < 260 ? -600 : 0,
       score =
-        distFromPtr * 1.45 +
-        distFromPred * 0.9 +
-        distFromCur * 0.22 +
+        dNow * 1.75 +
+        dPred * 1.05 +
+        distFromCur * 0.16 +
         turnBonus +
-        (1 - Yt(h)) * 65 +
-        safePenalty;
+        safePenalty +
+        predPenalty;
     if (score > bestScore) {
       bestScore = score;
       best = h;
@@ -622,9 +702,10 @@ class sa {
   clashUntouchable(fromBait = !1) {
     const e = this.s,
       a = e.charPos,
-      o = chooseUntouchableTarget(a, e.pointer, this.lastAngle, this.dodges),
+      o = chooseUntouchableTarget(a, e, this.lastAngle, this.dodges),
       s = Math.atan2(o.y - a.y, o.x - a.x),
-      d = e.charSpring.facing;
+      d = e.charSpring.facing,
+      threats = getUntouchableThreats(e);
     ((e.firstInteractionDone = !0),
       this.dodges++,
       e.untouchableDodges++,
@@ -658,18 +739,25 @@ class sa {
       this.squash(1.42, 0.66),
       e.stage === "sunflower" && ((this.springVX = 13), (this.springVY = -8)),
       (e.phase = "dodge"));
+    // Immediately leap out of the danger zone on frame 0 so finger/glove never visibly overlaps
+    const jumpPos = clampUntouchable({
+      x: a.x + (o.x - a.x) * 0.78,
+      y: a.y + (o.y - a.y) * 0.78,
+    });
+    e.charPos =
+      threats.length && minThreatDist(jumpPos, threats) < 285 ? o : jumpPos;
     if (fromBait) {
       ((e.baitActive = !1),
         (this.baitMs = 0),
         (this.dash = {
-          from: a,
+          from: e.charPos,
           to: o,
           angle: s,
           blinked: !0,
           ageMs: 0,
-          fastMs: 95,
+          fastMs: 70,
         }),
-        (this.cooldown = 165),
+        (this.cooldown = 140),
         (e.charState = "tease"),
         (this.expressionMs = 1550),
         (e.shakeIntensity = 6.5),
@@ -699,21 +787,18 @@ class sa {
       De(e, "tease", pz, pe, 1500);
       return;
     }
-    const blinked =
-        e.stage === "starcat" ||
-        e.stage === "seraph" ||
-        e.pointer.pressed ||
-        this.dodges % 2 === 0,
-      teased = this.dodges % 5 !== 0;
+    const blinked = !0,
+      teased = this.dodges % 5 !== 0,
+      isDragging = e.pointer.pressed && Math.hypot(e.pointer.vx, e.pointer.vy) > 180;
     ((this.dash = {
-      from: a,
+      from: e.charPos,
       to: o,
       angle: s,
       blinked,
       ageMs: 0,
-      fastMs: 110,
+      fastMs: 75,
     }),
-      (this.cooldown = 165),
+      (this.cooldown = 135),
       (e.charState = teased ? "tease" : "smug"),
       (this.expressionMs = 1200),
       this.events.push({
@@ -730,11 +815,18 @@ class sa {
         untouchable: !0,
         teased,
       }));
-    const useChar = this.dodges % 3 === 0,
-      pool = useChar ? CHAR_TAUNTS[e.stage] || UNTOUCHABLE_TAUNTS : UNTOUCHABLE_TAUNTS,
-      idx = useChar
-        ? Math.floor(this.dodges / 3) % pool.length
-        : (this.dodges - 1) % pool.length,
+    const useDragLine = isDragging && this.dodges % 2 === 0,
+      useChar = !useDragLine && this.dodges % 3 === 0,
+      pool = useDragLine
+        ? DRAG_TAUNTS
+        : useChar
+          ? CHAR_TAUNTS[e.stage] || UNTOUCHABLE_TAUNTS
+          : UNTOUCHABLE_TAUNTS,
+      idx = useDragLine
+        ? Math.floor(this.dodges / 2) % pool.length
+        : useChar
+          ? Math.floor(this.dodges / 3) % pool.length
+          : (this.dodges - 1) % pool.length,
       [tz, te] = pool[idx];
     De(e, "tease", tz, te, 1180);
     if (this.dodges % 4 === 0) {
@@ -749,6 +841,39 @@ class sa {
         }),
         this.events.push({ type: "DECOY_SPAWN", ...a }));
     }
+  }
+  enforceUntouchableBarrier() {
+    const a = this.s;
+    if (a.mode !== "untouchable") return;
+    const threats = getUntouchableThreats(a);
+    if (!threats.length) return;
+    const dist = minThreatDist(a.charPos, threats);
+    if (dist >= 275) return;
+    if (this.cooldown === 0 || a.baitActive) {
+      this.clashUntouchable(a.baitActive);
+      return;
+    }
+    // Hard physical repulsion during cooldown: instant silent warp so finger/glove NEVER overlaps
+    const from = a.charPos,
+      safe = chooseUntouchableTarget(from, a, this.lastAngle, this.dodges + 1),
+      ang = Math.atan2(safe.y - from.y, safe.x - from.x);
+    this.dash = null;
+    this.lastAngle = ang;
+    a.charPos = safe;
+    a.phase = "chase";
+    a.charState = "tease";
+    this.expressionMs = Math.max(this.expressionMs, 950);
+    a.charSpring.facing = a.charSpring.facing === 1 ? -1 : 1;
+    this.squash(1.34, 0.72);
+    this.events.push({
+      type: "DODGE_WARP",
+      stage: a.stage,
+      fromX: from.x,
+      fromY: from.y,
+      toX: safe.x,
+      toY: safe.y,
+      dashAngle: ang,
+    });
   }
   clash() {
     const e = this.s;
@@ -878,13 +1003,22 @@ class sa {
           De(a, "tease", "哈哈摸到空气啦~ ♪", "Haha, just air~ ♪", 1100),
           (a.charState = "tease"),
           (this.expressionMs = 1000));
+        this.enforceUntouchableBarrier();
         return;
       }
-      if (e && s <= 268 && (!this.dash || (this.dash.ageMs >= 65 && s <= 175))) {
-        this.clashUntouchable(a.baitActive);
+      const threats = getUntouchableThreats(a),
+        tDist = threats.length ? minThreatDist(a.charPos, threats) : s,
+        segDist = !e && o.pressed ? segPointDist(a.charPos, t, o) : 1 / 0,
+        effDist = Math.min(tDist, segDist);
+      if (e && effDist <= 305) {
+        if (this.cooldown === 0 || a.baitActive || effDist < 275) {
+          this.clashUntouchable(a.baitActive);
+        }
+        this.enforceUntouchableBarrier();
         return;
       }
-      if (!this.dash) this.checkProximity(s);
+      if (!this.dash) this.checkProximity(effDist);
+      this.enforceUntouchableBarrier();
       return;
     }
     if (a.phase === "dizzy") {
@@ -919,10 +1053,10 @@ class sa {
     if (s.mode === "untouchable") {
       if (this.dash || this.cooldown > 0) return;
       const radius = s.baitActive
-        ? 255
-        : t.pressed || Math.hypot(t.vx, t.vy) > 340
-          ? 248
-          : 224;
+        ? 295
+        : t.pressed || Math.hypot(t.vx, t.vy) > 260
+          ? 315
+          : 285;
       if (e <= radius) {
         this.clashUntouchable(s.baitActive);
       }
@@ -966,8 +1100,9 @@ class sa {
     let u = (1 - (1 + 7 * r) * Math.exp(-7 * r)) / (1 - 8 * Math.exp(-7));
     const i = Math.sin(Math.PI * r);
     let h = 0;
+    const clampFn = a.mode === "untouchable" ? clampUntouchable : dt;
     (a.stage === "whale" &&
-      (h = 47 * Math.sin(Math.PI * u) * a.charSpring.facing),
+      (h = (a.mode === "untouchable" ? 26 : 47) * Math.sin(Math.PI * u) * a.charSpring.facing),
       a.stage === "sunflower"
         ? ((u += 0.12 * Math.sin(2 * Math.PI * r) * i),
           (a.charSpring.rotRad += 0.65 * i * a.charSpring.facing),
@@ -975,12 +1110,12 @@ class sa {
         : (a.charSpring.hopY = -18 * i),
       d &&
         (a.mode === "untouchable"
-          ? (u = Math.max(u, r >= 0.12 ? 0.6 + 0.4 * r : u))
+          ? (u = Math.max(u, 0.45 + 0.55 * r))
           : a.stage === "seraph"
             ? (u = 0.22 * u + (r >= 0.35 ? 0.78 : 0))
             : ((u = 0.45 * u + (r >= 0.2 ? 0.3 : 0) + (r >= 0.55 ? 0.25 : 0)),
               (h = 54 * Math.sin(4 * Math.PI * r) * i))),
-      (a.charPos = dt({
+      (a.charPos = clampFn({
         x: o.x + (s.x - o.x) * u - Math.sin(c) * h,
         y: o.y + (s.y - o.y) * u + Math.cos(c) * h,
       })),
@@ -991,12 +1126,14 @@ class sa {
       o = a.pointer,
       s = o.active ? de(o, a.charPos) : 1 / 0;
     if (a.mode === "untouchable") {
+      const threats = getUntouchableThreats(a),
+        tDist = threats.length ? minThreatDist(a.charPos, threats) : 1 / 0;
       ((this.comboIdleMs += t),
         this.comboIdleMs > 3600 + 1e-7 && (a.combo = a.comboTier = 0),
         (a.stamina = a.maxStamina));
       if (a.baitActive) {
         this.baitMs = ce(this.baitMs, t);
-        if (o.active && s <= 255) {
+        if (tDist <= 295) {
           this.clashUntouchable(!0);
           return;
         }
@@ -1017,7 +1154,7 @@ class sa {
       if (this.dash) {
         this.moveDash(this.dash, t);
       } else {
-        if (a.untouchableDodges >= this.baitReadyDodges && s > 270) {
+        if (a.untouchableDodges >= this.baitReadyDodges && tDist > 330) {
           a.baitActive = !0;
           this.baitMs = 2500;
           a.phase = "chase";
@@ -1034,16 +1171,28 @@ class sa {
         if (!this.expressionMs) {
           a.charState = "tease";
         }
-        if (s < 310) {
+        if (tDist < 365 && threats.length) {
+          let nearest = threats[0],
+            nd = de(a.charPos, nearest);
+          for (let k = 1; k < threats.length; k++) {
+            const dk = de(a.charPos, threats[k]);
+            if (dk < nd) {
+              nd = dk;
+              nearest = threats[k];
+            }
+          }
           a.phase = "chase";
-          const c = ((310 - s) * 1.4 * e) / Math.max(1, s);
-          a.charPos = dt({
-            x: a.charPos.x + (a.charPos.x - o.x) * c,
-            y: a.charPos.y + (a.charPos.y - o.y) * c,
+          const c = ((365 - nd) * 2.2 * e) / Math.max(1, nd);
+          a.charPos = clampUntouchable({
+            x: a.charPos.x + (a.charPos.x - nearest.x) * c,
+            y: a.charPos.y + (a.charPos.y - nearest.y) * c,
           });
         }
       }
-      o.active && this.checkProximity(de(o, a.charPos));
+      if (threats.length) {
+        this.checkProximity(minThreatDist(a.charPos, threats));
+        this.enforceUntouchableBarrier();
+      }
       return;
     }
     if (
@@ -1115,6 +1264,7 @@ class sa {
         ? ((t.heartRushRemainMs = ce(t.heartRushRemainMs, a)),
           t.heartRushRemainMs || this.finishRush())
         : o || this.chase(e, a);
+    if (t.mode === "untouchable") this.enforceUntouchableBarrier();
     t.charVel = {
       vx: (t.charPos.x - t.charPrevPos.x) / e,
       vy: (t.charPos.y - t.charPrevPos.y) / e,
@@ -1279,6 +1429,7 @@ function ia(n, e) {
     decoy: null,
     speech: null,
     victorySummary: null,
+    activeTouches: new Map(),
     pointer: {
       ...s,
       screenX: d.x,
@@ -1310,28 +1461,61 @@ function La() {
       zt(n.save));
   }
   function d() {
-    ((n.pointer.active = n.pointer.pressed = !1),
+    (n.activeTouches.clear(),
+      (n.pointer.active = n.pointer.pressed = !1),
       (n.pointer.vx = n.pointer.vy = n.pointer.patAnimMs = 0),
       t.resetRub());
   }
   function r(l) {
     if (s()) return;
-    if (l.kind === "leave") return d();
+    const pid = l.pointerId ?? 0;
+    if (l.kind === "leave") {
+      if (l.isTouch && n.activeTouches.size > 1) {
+        n.activeTouches.delete(pid);
+        return;
+      }
+      return d();
+    }
     if (!Number.isFinite(l.clientX) || !Number.isFinite(l.clientY)) return;
     const y = n.pointer,
       S = { x: y.x, y: y.y },
       M = ka(n.transform, l.clientX, l.clientY);
-    if (
+    if (l.kind === "up") {
+      n.activeTouches.delete(pid);
+      if (n.activeTouches.size > 0) {
+        const rem = n.activeTouches.values().next().value;
+        ((y.screenX = rem.screenX),
+          (y.screenY = rem.screenY),
+          (y.isTouch = rem.isTouch),
+          (y.x = rem.x),
+          (y.y = rem.y),
+          (y.active = !0),
+          (y.pressed = !0));
+        return;
+      }
       ((y.screenX = l.clientX),
+        (y.screenY = l.clientY),
+        (y.isTouch = l.isTouch),
+        Ma(y, M),
+        (y.pressed = !1),
+        t.resetRub(),
+        l.isTouch && (y.active = !1));
+      return;
+    }
+    if (l.kind === "down" || y.pressed || n.activeTouches.has(pid)) {
+      n.activeTouches.set(pid, {
+        x: M.x,
+        y: M.y,
+        screenX: l.clientX,
+        screenY: l.clientY,
+        isTouch: l.isTouch,
+      });
+    }
+    ((y.screenX = l.clientX),
       (y.screenY = l.clientY),
       (y.isTouch = l.isTouch),
       Ma(y, M),
-      (y.active = !0),
-      l.kind === "up")
-    ) {
-      ((y.pressed = !1), t.resetRub(), l.isTouch && (y.active = !1));
-      return;
-    }
+      (y.active = !0));
     const distBefore = de(M, n.charPos),
       patsBefore = t.totalPats;
     if (l.kind === "down") {
@@ -1861,6 +2045,11 @@ class $a {
         break;
       case "DODGE_CLASH":
         this.dodge(e, t);
+        break;
+      case "DODGE_WARP":
+        (this.ghost(t, e.fromX, e.fromY, 0.45),
+          this.ring("decoy", e.fromX, e.fromY, 130, 0.36),
+          this.burst("spark", e.fromX, e.fromY, 6, 20, 260, 100, "#f472b6"));
         break;
       case "BAIT_START":
         (this.ring("portal", e.x, e.y, 148, 0.55),
@@ -5316,6 +5505,7 @@ function gs() {
       } catch {}
     s({
       type: "POINTER_INPUT",
+      pointerId: l.pointerId ?? 0,
       clientX: l.clientX,
       clientY: l.clientY,
       kind: y,
@@ -5326,6 +5516,7 @@ function gs() {
     (l.preventDefault(), r(l, "down"));
   }),
     n.addEventListener("pointermove", (l) => {
+      if (l.pointerType === "touch" || l.pointerType === "pen") l.preventDefault();
       r(l, "move");
     }),
     n.addEventListener("pointerup", (l) => {
