@@ -170,6 +170,16 @@
       border-color: rgba(251, 191, 36, 0.58);
     }
 
+    .pat-card {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.18) 0%, rgba(45, 212, 191, 0.16) 55%, rgba(251, 191, 36, 0.15) 100%);
+      border-color: rgba(192, 132, 252, 0.42);
+    }
+
+    .pat-card:hover {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.26) 0%, rgba(45, 212, 191, 0.24) 55%, rgba(251, 191, 36, 0.22) 100%);
+      border-color: rgba(94, 234, 212, 0.64);
+    }
+
     .icon-box {
       width: 40px;
       height: 40px;
@@ -189,6 +199,11 @@
     .pet-icon-box {
       background: linear-gradient(135deg, rgba(244, 114, 182, 0.3), rgba(56, 189, 248, 0.24));
       color: #fbcfe8;
+    }
+
+    .pat-icon-box {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(45, 212, 191, 0.28));
+      color: #99f6e4;
     }
 
     .contact-meta {
@@ -230,6 +245,12 @@
       background: rgba(244, 114, 182, 0.22);
       border-color: rgba(249, 168, 212, 0.48);
       color: #fbcfe8;
+    }
+
+    .pat-play-pill {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(94, 234, 212, 0.52);
+      color: #99f6e4;
     }
 
     .contact-value {
@@ -347,6 +368,26 @@
         </svg>
       </a>
 
+      <a class="contact-card pat-card" href="/pat/">
+        <span class="icon-box pat-icon-box" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3Z" />
+            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+          </svg>
+        </span>
+        <span class="contact-meta">
+          <span class="contact-header">
+            <span class="contact-label">Mini-Game · Fusion · /pat</span>
+            <span class="play-pill pat-play-pill">New</span>
+          </span>
+          <span class="contact-value">Can't Pet Me! (Pat)</span>
+        </span>
+        <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </svg>
+      </a>
+
       <a class="contact-card pet-card" href="/pet/">
         <span class="icon-box pet-icon-box" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -355,10 +396,10 @@
         </span>
         <span class="contact-meta">
           <span class="contact-header">
-            <span class="contact-label">Mini-Game · 4 AI Girls</span>
+            <span class="contact-label">Mini-Game · Classic · /pet</span>
             <span class="play-pill pet-play-pill">Play</span>
           </span>
-          <span class="contact-value">Can't Pet Me!</span>
+          <span class="contact-value">Can't Pet Me! (Pet)</span>
         </span>
         <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 12h14" />
