@@ -9,6 +9,7 @@ const __dirname = path.dirname(__filename);
 const homeDir = path.join(__dirname, 'home');
 const distDir = path.join(__dirname, 'dist');
 const petDir = path.join(__dirname, 'pet-dist');
+const patDir = path.join(__dirname, 'pat-dist');
 
 // Load Firebase/Firestore identifiers from workspace config with env overrides
 let configProjectId = 'perceptive-mason-wtpdm';
@@ -760,6 +761,37 @@ app.use(
 app.get(['/pet', '/pet/{*splat}'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(petDir, 'index.html'));
+});
+
+// Can't Pet Me! V3 Fusion (EN default, mobile-optimized) static assets & SPA under /pat/
+app.use((req, res, next) => {
+  const rawPath = req.originalUrl.split('?')[0];
+  if (rawPath === '/pat') {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(302, `/pat/${qs}`);
+    return;
+  }
+  next();
+});
+
+app.use(
+  '/pat',
+  express.static(patDir, {
+    index: 'index.html',
+    maxAge: '7d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/index-[A-Za-z0-9_-]+\.(?:js|css)$/.test(path.basename(filePath))) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  })
+);
+
+app.get(['/pat', '/pat/{*splat}'], (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(patDir, 'index.html'));
 });
 
 app.get('/{*splat}', (_req, res) => {

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="format-detection" content="telephone=no, email=no, address=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="x5-page-mode" content="app" />
+    <meta name="full-screen" content="yes" />
+    <meta name="browsermode" content="application" />
+    <meta name="theme-color" content="#2A9CC8" id="meta-theme-color" />
+    <title>Can't Pet Me! · Chibi Petting Arcade</title>
+    <link rel="icon" type="image/png" href="/pat/assets/ui/vfx_heart.png" />
+    <script type="module" crossorigin src="/pat/assets/index-bpgmx8nq.js"></script>
+    <link rel="stylesheet" crossorigin href="/pat/assets/index-C0WtI1D3.css">
+  </head>
+  <body>
+    <div
+      id="app"
+      class="app-shell"
+      data-mode="normal"
+      data-fever="false"
+      data-phase="ready"
+      data-modal-open="false"
+    >
+      <canvas id="game-canvas" class="game-canvas" aria-label="Can't Pet Me! Game Arena"></canvas>
+
+      <div id="hud-layer" class="hud-layer" aria-live="off"></div>
+      <div id="modal-layer" class="modal-layer" aria-hidden="true"></div>
+      <div id="toast-layer" class="toast-layer" aria-live="polite" aria-atomic="true"></div>
+
+      <div id="splash-screen" class="splash-screen" role="status" aria-label="Loading">
+        <div class="splash-card">
+          <div class="splash-emblem">
+            <img src="/pat/assets/ui/vfx_heart.png" alt="" class="splash-heart" />
+          </div>
+          <h1 class="splash-title">Can't Pet Me!</h1>
+          <p class="splash-subtitle">Try to pet her if you can~</p>
+          <div class="splash-bar-track">
+            <div id="splash-progress-fill" class="splash-bar-fill" style="width: 6%"></div>
+          </div>
+          <p id="splash-progress-text" class="splash-progress-text">Waking up the cuties… 0%</p>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
