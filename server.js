@@ -10,6 +10,7 @@ const homeDir = path.join(__dirname, 'home');
 const distDir = path.join(__dirname, 'dist');
 const petDir = path.join(__dirname, 'pet-dist');
 const patDir = path.join(__dirname, 'pat-dist');
+const shootDir = path.join(__dirname, 'shoot-dist');
 
 // Load Firebase/Firestore identifiers from workspace config with env overrides
 let configProjectId = 'perceptive-mason-wtpdm';
@@ -792,6 +793,37 @@ app.use(
 app.get(['/pat', '/pat/{*splat}'], (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(patDir, 'index.html'));
+});
+
+// Quickscope Zen vertical mobile portrait mini-game static assets & SPA under /shoot/
+app.use((req, res, next) => {
+  const rawPath = req.originalUrl.split('?')[0];
+  if (rawPath === '/shoot') {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(302, `/shoot/${qs}`);
+    return;
+  }
+  next();
+});
+
+app.use(
+  '/shoot',
+  express.static(shootDir, {
+    index: 'index.html',
+    maxAge: '7d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/index-[A-Za-z0-9_-]+\.(?:js|css)$/.test(path.basename(filePath))) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  })
+);
+
+app.get(['/shoot', '/shoot/{*splat}'], (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(shootDir, 'index.html'));
 });
 
 app.get('/{*splat}', (_req, res) => {
